@@ -962,6 +962,7 @@ dialog.modal::backdrop {
   justify-content: space-between;
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .modal-head h2 {
@@ -980,6 +981,9 @@ dialog.modal::backdrop {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
 }
 
 .modal-foot {
@@ -989,6 +993,7 @@ dialog.modal::backdrop {
   padding: 12px 16px;
   border-top: 1px solid var(--border);
   background: var(--bg-panel-alt);
+  flex-shrink: 0;
 }
 
 .preset-grid {
@@ -1172,13 +1177,17 @@ dialog.modal::backdrop {
     touch-action: pan-y;
     cursor: pointer;
   }
-  .btn,
+  .btn {
+    min-height: 36px;
+    font-size: 13px;
+  }
   .select-wrap select,
   .field input[type="text"],
   .field input[type="number"],
-  .field select {
+  .field select,
+  .field textarea {
     min-height: 36px;
-    font-size: 14px;
+    font-size: 16px;
   }
   .btn-xs {
     min-height: 32px;
@@ -1433,7 +1442,7 @@ dialog.modal-welcome {
 
 #input-project-name,
 #input-welcome-project-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   padding: 8px 11px;
 }
@@ -1697,7 +1706,14 @@ dialog.modal .modal-body {
 }
 
 @media (max-width: 520px) {
-  .export-hero-actions {
+  .export-hero-actions,
+  .preset-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  dialog.modal .form-grid-2 {
     grid-template-columns: 1fr;
   }
 }
