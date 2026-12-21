@@ -2382,8 +2382,7 @@
     }
   });
 
-  document.getElementById('input-import-json').addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
+  function importLayoutFromFile(file, onSuccess) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -2392,7 +2391,9 @@
         if (!data.room || !data.room.w || !data.room.d) throw new Error('Invalid layout file');
         state.room = data.room;
         state.openings = data.openings || [];
-        state.items = data.items || [];
+        state.items = (data.items || []).map((it) => (
+          it.type === 'countertop' ? { ...it, layer: 'counter' } : it
+        ));
         if (data.unit) { state.unit = data.unit; unitSelect.value = data.unit; }
         if (data.theme) state.theme = { ...state.theme, ...data.theme };
         if (data.heights) state.heights = { ...state.heights, ...data.heights };
@@ -2401,12 +2402,17 @@
         pushHistory();
         zoomFit();
         renderAll();
-        dialogExport.close();
+        if (onSuccess) onSuccess();
       } catch (err) {
         alert(`Could not import layout: ${err.message}`);
       }
     };
     reader.readAsText(file);
+  }
+
+  document.getElementById('input-import-json').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    importLayoutFromFile(file, () => dialogExport.close());
     e.target.value = '';
   });
 
@@ -2617,6 +2623,59 @@
     if (k) k.captureFourAngles();
   });
 
+  // ---- Welcome / Startup Modal ----
+  const WELCOME_KEY = 'kitchen-studio-hide-welcome';
+  const dialogWelcome = document.getElementById('dialog-welcome');
+  const chkWelcomeHide = document.getElementById('chk-welcome-hide');
+  const btnWelcomeContinue = document.getElementById('btn-welcome-continue');
+
+  function hasSavedLayout() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      return !!(saved && saved.room && saved.room.w && saved.room.d);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function openWelcomeModal(btnLabel) {
+    try { chkWelcomeHide.checked = localStorage.getItem(WELCOME_KEY) === '1'; } catch (_) { /* ignore */ }
+    btnWelcomeContinue.textContent = btnLabel || (hasSavedLayout() ? 'Continue Layout' : 'Use Default Layout');
+    if (dialogWelcome && typeof dialogWelcome.showModal === 'function' && !dialogWelcome.open) {
+      dialogWelcome.showModal();
+    }
+  }
+
+  chkWelcomeHide.addEventListener('change', () => {
+    try {
+      if (chkWelcomeHide.checked) localStorage.setItem(WELCOME_KEY, '1');
+      else localStorage.removeItem(WELCOME_KEY);
+    } catch (_) { /* ignore */ }
+  });
+
+  document.getElementById('btn-help').addEventListener('click', () => openWelcomeModal());
+
+  document.getElementById('btn-welcome-empty').addEventListener('click', () => {
+    const empty = makePresetLayout('empty');
+    state.room = empty.room;
+    state.openings = [];
+    state.items = [];
+    state.selectedId = null;
+    state.selectedKind = null;
+    pushHistory();
+    zoomFit();
+    renderAll();
+    dialogWelcome.close();
+  });
+
+  document.getElementById('input-welcome-import-json').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    importLayoutFromFile(file, () => dialogWelcome.close());
+    e.target.value = '';
+  });
+
   // ---- Boot ----
   function renderAll() {
     const metrics = renderCanvas();
@@ -2624,11 +2683,19 @@
     if (state.mode === '3d') sync3D();
   }
 
+  const hadSavedBeforeBoot = hasSavedLayout();
   loadInitialState();
   renderCategoryTabs();
   renderCatalog();
   pushHistory();
   renderAll();
-  requestAnimationFrame(() => zoomFit());
+  requestAnimationFrame(() => {
+    zoomFit();
+    let hideWelcome = false;
+    try { hideWelcome = localStorage.getItem(WELCOME_KEY) === '1'; } catch (_) { /* ignore */ }
+    if (!hideWelcome) {
+      openWelcomeModal(hadSavedBeforeBoot ? 'Continue Saved Layout' : 'Use Default Layout');
+    }
+  });
   window.addEventListener('resize', () => applyViewTransform());
 })();

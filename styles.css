@@ -1329,3 +1329,119 @@ dialog.modal::backdrop {
   color: var(--ink);
   cursor: pointer;
 }
+
+/* Welcome / Onboarding Modal */
+dialog.modal-welcome {
+  max-width: 520px;
+}
+
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.welcome-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.welcome-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+}
+
+.welcome-num {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+
+.welcome-step strong {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.welcome-step p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.42;
+}
+
+.welcome-upload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+  background: #fff;
+}
+
+.welcome-upload-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.welcome-upload-copy strong {
+  font-size: 12.5px;
+}
+
+.welcome-upload-copy span {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.welcome-foot {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.welcome-optout {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.welcome-foot-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .welcome-upload-row {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+  .welcome-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .welcome-foot-actions {
+    justify-content: flex-end;
+  }
+}

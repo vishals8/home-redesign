@@ -67,6 +67,7 @@
         </button>
         <button class="btn btn-subtle" id="btn-presets" type="button" title="Load starter layout">Presets</button>
         <button class="btn btn-subtle" id="btn-export" type="button" title="Save, load, or export blueprint">Export</button>
+        <button class="btn btn-icon" id="btn-help" type="button" title="Getting started &amp; upload layout" aria-label="Getting started">?</button>
       </div>
     </header>
 
@@ -308,6 +309,71 @@
       <div class="modal-foot">
         <button class="btn btn-subtle" type="button" id="btn-copy-json">Copy JSON</button>
         <button class="btn btn-subtle" value="cancel" type="submit">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Welcome / Getting Started Modal -->
+  <dialog id="dialog-welcome" class="modal modal-welcome" aria-labelledby="dialog-welcome-title">
+    <form method="dialog" class="modal-card">
+      <div class="modal-head">
+        <div class="welcome-brand">
+          <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 9h18M9 9v12"/>
+            <rect x="12.5" y="13" width="5.5" height="4" rx="0.8"/>
+          </svg>
+          <h2 id="dialog-welcome-title">Welcome to Kitchen Studio</h2>
+        </div>
+        <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <ol class="welcome-steps">
+          <li class="welcome-step">
+            <span class="welcome-num" aria-hidden="true">1</span>
+            <div>
+              <strong>Plan your layout in 2D</strong>
+              <p>Set your room dimensions, then place cabinets, appliances, islands, tables, doors, and windows with live snapping and clearance checks.</p>
+            </div>
+          </li>
+          <li class="welcome-step">
+            <span class="welcome-num" aria-hidden="true">2</span>
+            <div>
+              <strong>View it in 3D</strong>
+              <p>Switch to <b>3D View</b> to orbit around, adjust ceiling and upper-cabinet heights, and preview finish and color themes live.</p>
+            </div>
+          </li>
+          <li class="welcome-step">
+            <span class="welcome-num" aria-hidden="true">3</span>
+            <div>
+              <strong>Save the config and different viewports</strong>
+              <p>Use <b>Export</b> to download your layout JSON (with theme &amp; heights) alongside 4 crisp 3D angle PNGs.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="divider"></div>
+
+        <div class="welcome-upload-row">
+          <div class="welcome-upload-copy">
+            <strong>Already have a layout?</strong>
+            <span>Upload a saved <code>.json</code> file to load it directly instead of the default layout.</span>
+          </div>
+          <label class="btn btn-primary file-btn">
+            Upload Layout JSON
+            <input type="file" id="input-welcome-import-json" accept="application/json,.json" hidden>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot welcome-foot">
+        <label class="checkbox-row welcome-optout">
+          <input type="checkbox" id="chk-welcome-hide">
+          <span>Don't show on startup</span>
+        </label>
+        <div class="welcome-foot-actions">
+          <button class="btn btn-subtle" type="button" id="btn-welcome-empty">Start Empty</button>
+          <button class="btn btn-subtle" value="continue" type="submit" id="btn-welcome-continue">Use Default Layout</button>
+        </div>
       </div>
     </form>
   </dialog>
