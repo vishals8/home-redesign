@@ -1090,13 +1090,38 @@
               this.render();
             }, 180);
           }
-        }, idx * 320);
+        }, idx * 450);
       });
     }
 
     bindEvents() {
+      const pointers = new Map();
+      let pinch = null;
+      const getPinch = () => {
+        const pts = Array.from(pointers.values());
+        return {
+          dist: Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1,
+          midX: (pts[0].x + pts[1].x) / 2,
+          midY: (pts[0].y + pts[1].y) / 2,
+        };
+      };
+
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
       this.canvas.addEventListener('pointerdown', (e) => {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 2) {
+          this.dragging = null;
+          const p = getPinch();
+          pinch = {
+            dist: p.dist,
+            midX: p.midX,
+            midY: p.midY,
+            camDist: this.cam.dist,
+            target: [...this.cam.target],
+          };
+          try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+          return;
+        }
         this.dragging = {
           pan: e.button === 2 || e.shiftKey,
           x: e.clientX,
@@ -1105,9 +1130,27 @@
           pitch: this.cam.pitch,
           target: [...this.cam.target],
         };
-        this.canvas.setPointerCapture(e.pointerId);
+        try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       });
       this.canvas.addEventListener('pointermove', (e) => {
+        if (pointers.has(e.pointerId)) {
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+        if (pinch && pointers.size >= 2) {
+          const p = getPinch();
+          const scale = pinch.dist / p.dist;
+          this.cam.dist = Math.max(60, Math.min(680, pinch.camDist * scale));
+          const dx = p.midX - pinch.midX;
+          const dy = p.midY - pinch.midY;
+          const speed = this.cam.dist * 0.002;
+          const sy = Math.sin(this.cam.yaw);
+          const cy = Math.cos(this.cam.yaw);
+          this.cam.target[0] = pinch.target[0] - cy * dx * speed;
+          this.cam.target[2] = pinch.target[2] + sy * dx * speed;
+          this.cam.target[1] = Math.max(0, Math.min(100, pinch.target[1] + dy * speed));
+          this.render();
+          return;
+        }
         if (!this.dragging) return;
         const dx = e.clientX - this.dragging.x;
         const dy = e.clientY - this.dragging.y;
@@ -1124,10 +1167,14 @@
         }
         this.render();
       });
-      this.canvas.addEventListener('pointerup', (e) => {
+      const endPtr = (e) => {
+        pointers.delete(e.pointerId);
+        if (pointers.size < 2) pinch = null;
         this.dragging = null;
         try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-      });
+      };
+      this.canvas.addEventListener('pointerup', endPtr);
+      this.canvas.addEventListener('pointercancel', endPtr);
       this.canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         const factor = e.deltaY > 0 ? 1.09 : 0.91;

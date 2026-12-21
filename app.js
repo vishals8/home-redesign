@@ -246,6 +246,27 @@
   const hud2dBottom = document.getElementById('hud-2d-bottom');
   const btnMode2d = document.getElementById('btn-mode-2d');
   const btnMode3d = document.getElementById('btn-mode-3d');
+  const appShell = document.querySelector('.app-shell');
+  const mobileTabInspLabel = document.getElementById('mobile-tab-inspector-label');
+  const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const activePointers = new Map();
+  let pinchState = null;
+
+  function setMobilePanel(panel) {
+    if (!appShell) return;
+    appShell.dataset.mobilePanel = panel;
+    document.querySelectorAll('.mobile-tab').forEach((btn) => {
+      const active = btn.dataset.mobilePanel === panel;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (panel === 'canvas') {
+      requestAnimationFrame(() => {
+        if (state.mode === '3d') sync3D();
+        else applyViewTransform();
+      });
+    }
+  }
   const zoomReadout = document.getElementById('zoom-readout');
   const cursorCoords = document.getElementById('cursor-coords');
   const workTriangleBadge = document.getElementById('work-triangle-badge');
@@ -1214,7 +1235,7 @@
     }, g);
 
     if (item.resizable) {
-      const hs = 3.2;
+      const hs = isCoarsePointer ? 5.6 : 3.2;
       const handles = [
         { hx: item.w / 2, hy: 0, mode: 'e', cls: 'resize-handle-ew' },
         { hx: -item.w / 2, hy: 0, mode: 'w', cls: 'resize-handle-ew' },
@@ -1454,7 +1475,27 @@
   }
 
   function attachCatalogDrag(card, spec) {
+    // Smooth native vertical scroll on touch: tap-to-add instead of blocking scroll
     card.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        const sx = e.clientX;
+        const sy = e.clientY;
+        const onTouchUp = (ev) => {
+          card.removeEventListener('pointerup', onTouchUp);
+          card.removeEventListener('pointercancel', onCancel);
+          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) {
+            addFromCatalogAtCenter(spec);
+            if (window.innerWidth <= 780) setMobilePanel('canvas');
+          }
+        };
+        const onCancel = () => {
+          card.removeEventListener('pointerup', onTouchUp);
+          card.removeEventListener('pointercancel', onCancel);
+        };
+        card.addEventListener('pointerup', onTouchUp);
+        card.addEventListener('pointercancel', onCancel);
+        return;
+      }
       if (e.button !== 0) return;
       e.preventDefault();
       const startX = e.clientX;
@@ -1482,6 +1523,7 @@
         if (ghost) ghost.remove();
         if (!moved) {
           addFromCatalogAtCenter(spec);
+          if (window.innerWidth <= 780) setMobilePanel('canvas');
           return;
         }
         const rect = svg.getBoundingClientRect();
@@ -1699,7 +1741,7 @@
     `);
 
     parts.push(`
-      <section class="insp-section">
+      <section class="insp-section shortcut-section">
         <h2 class="insp-title">Shortcuts</h2>
         <dl class="shortcut-list">
           <dt><kbd>R</kbd></dt><dd>Rotate selected 90°</dd>
@@ -1858,8 +1900,43 @@
     renderAll();
   }
 
-  // ---- Canvas Pointer Interactions ----
+  // ---- Canvas Pointer Interactions (Mouse + Multi-Touch Pinch/Pan) ----
+  function getPinchMetrics() {
+    const pts = Array.from(activePointers.values());
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.hypot(dx, dy) || 1,
+      midX: (pts[0].x + pts[1].x) / 2,
+      midY: (pts[0].y + pts[1].y) / 2,
+    };
+  }
+
   svg.addEventListener('pointerdown', (e) => {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Enter 2-finger pinch-zoom + pan mode cleanly
+    if (activePointers.size === 2) {
+      if (dragState && dragState.changed) {
+        pushHistory();
+      }
+      dragState = null;
+      activeGuides = [];
+      renderGuides();
+      svg.classList.remove('is-panning');
+      const m = getPinchMetrics();
+      pinchState = {
+        startDist: m.dist,
+        startMidX: m.midX,
+        startMidY: m.midY,
+        startScale: state.view.scale,
+        startVX: state.view.x,
+        startVY: state.view.y,
+      };
+      try { svg.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      return;
+    }
+
     const target = e.target;
     const resizeMode = target.getAttribute && target.getAttribute('data-resize');
     const itemNode = target.closest && target.closest('.kitchen-item');
@@ -1951,6 +2028,27 @@
   });
 
   svg.addEventListener('pointermove', (e) => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pinchState && activePointers.size >= 2) {
+      const m = getPinchMetrics();
+      const rect = svg.getBoundingClientRect();
+      const factor = m.dist / pinchState.startDist;
+      const nextScale = clamp(pinchState.startScale * factor, 0.6, 16);
+      const startLocalX = pinchState.startMidX - rect.left;
+      const startLocalY = pinchState.startMidY - rect.top;
+      const rx = (startLocalX - pinchState.startVX) / pinchState.startScale;
+      const ry = (startLocalY - pinchState.startVY) / pinchState.startScale;
+      const curLocalX = m.midX - rect.left;
+      const curLocalY = m.midY - rect.top;
+      state.view.scale = nextScale;
+      state.view.x = curLocalX - rx * nextScale;
+      state.view.y = curLocalY - ry * nextScale;
+      applyViewTransform();
+      return;
+    }
+
     const rp = screenToRoom(e.clientX, e.clientY);
     cursorCoords.textContent = `X: ${formatDim(rp.x)}   Y: ${formatDim(rp.y)}`;
 
@@ -2026,7 +2124,9 @@
     }
   });
 
-  svg.addEventListener('pointerup', (e) => {
+  const endSvgPointer = (e) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchState = null;
     if (!dragState) return;
     svg.classList.remove('is-panning');
     if (dragState.changed) {
@@ -2037,7 +2137,9 @@
     renderGuides();
     dragState = null;
     try { svg.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-  });
+  };
+  svg.addEventListener('pointerup', endSvgPointer);
+  svg.addEventListener('pointercancel', endSvgPointer);
 
   svg.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -2482,6 +2584,7 @@
     hud2dBottom.hidden = is3d;
     inspectorContent.hidden = is3d;
     themeContent.hidden = !is3d;
+    if (mobileTabInspLabel) mobileTabInspLabel.textContent = is3d ? 'Theme' : 'Edit';
     if (is3d) {
       renderThemePanel();
       requestAnimationFrame(() => sync3D());
@@ -2489,6 +2592,11 @@
       renderAll();
     }
   }
+
+  document.querySelectorAll('.mobile-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setMobilePanel(btn.dataset.mobilePanel));
+  });
+  setMobilePanel('canvas');
 
   btnMode2d.addEventListener('click', () => setMode('2d'));
   btnMode3d.addEventListener('click', () => setMode('3d'));

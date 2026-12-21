@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kitchen Studio — 2D Layout Planner</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -172,6 +172,22 @@
         <div id="theme-content" class="inspector-scroll" hidden></div>
       </aside>
     </main>
+
+    <!-- Mobile Bottom Tab Navigation (shown at ≤780px) -->
+    <nav class="mobile-tabs" aria-label="Workspace panels">
+      <button type="button" class="mobile-tab" data-mobile-panel="catalog" aria-pressed="false">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><path d="M14 11v6M11 14h6"/></svg>
+        <span>Add</span>
+      </button>
+      <button type="button" class="mobile-tab is-active" data-mobile-panel="canvas" aria-pressed="true">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M2.5 8.5h15M8.5 8.5v8"/></svg>
+        <span>Plan</span>
+      </button>
+      <button type="button" class="mobile-tab" data-mobile-panel="inspector" aria-pressed="false">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 3v2M10 15v2M3 10h2M15 10h2M5 5l1.5 1.5M13.5 13.5L15 15M15 5l-1.5 1.5M6.5 13.5L5 15"/></svg>
+        <span id="mobile-tab-inspector-label">Edit</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Room Setup Dialog -->
