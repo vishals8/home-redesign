@@ -108,6 +108,7 @@ html, body {
 }
 
 .toolbar-center {
+  margin-left: auto;
   gap: 6px;
   padding: 4px 6px;
   background: var(--bg-panel-alt);
@@ -167,6 +168,22 @@ html, body {
   font-size: 13px;
   width: 30px;
   height: 30px;
+}
+
+.btn-export-cta {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(217, 119, 6, 0.55);
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.btn-export-cta:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .app-shell[data-mode="3d"] .toolbar-2d-only {
