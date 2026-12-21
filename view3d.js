@@ -638,6 +638,7 @@
     // Helper: check if a wall microwave is stacked over a wall oven
     const wallOvens = items.filter((i) => i.type === 'wall-oven');
     const wallMws = items.filter((i) => i.type === 'wall-microwave');
+    const fridges = items.filter((i) => i.type === 'fridge' || i.type === 'fridge-counter');
     const overlaps2D = (a, b) => {
       const aw = (a.rot === 90 || a.rot === 270) ? a.d : a.w;
       const ad = (a.rot === 90 || a.rot === 270) ? a.w : a.d;
@@ -695,8 +696,11 @@
         drawCabinetFront(item, -hw, hw, 4, tallH * 0.55, hd, t);
         drawCabinetFront(item, -hw, hw, tallH * 0.55 + 0.5, tallH, hd, t);
       } else if (type === 'wall-cabinet') {
-        mb.pushBox(cx, cy, rot, -hw, upBot, -hd, hw, upBot + upH, hd, upperCol);
-        drawCabinetFront(item, -hw, hw, upBot, upBot + upH, hd, upperCol);
+        const overFridge = fridges.some((fr) => overlaps2D(item, fr));
+        const yBot = overFridge ? 72.4 : upBot;
+        const yTop = Math.max(yBot + 8, upBot + upH);
+        mb.pushBox(cx, cy, rot, -hw, yBot, -hd, hw, yTop, hd, upperCol);
+        drawCabinetFront(item, -hw, hw, yBot, yTop, hd, upperCol);
       } else if (type === 'wall-microwave') {
         if (wallOvens.some((ov) => overlaps2D(item, ov))) continue;
         mb.pushBox(cx, cy, rot, -hw, upBot, -hd, hw, upBot + 17, hd, steelCol, { tex: 4, shine: 0.45 });
@@ -960,29 +964,90 @@
       this.render();
     }
 
+    // Automatically find the room's open viewing side (average front vector of perimeter cabinetry)
+    getOpenDirection() {
+      const data = this.data;
+      if (!data || !data.items || !data.items.length) return { x: -0.45, z: 0.89 };
+      let ox = 0;
+      let oz = 0;
+      const wallTypes = new Set([
+        'base-cabinet', 'drawer-base', 'sink-base', 'corner-base', 'trash-pullout',
+        'tall-pantry', 'fridge', 'fridge-counter', 'range', 'dishwasher',
+        'wall-oven', 'oven-mw-stack', 'microwave', 'wine-fridge',
+      ]);
+      for (const it of data.items) {
+        if (!wallTypes.has(it.type)) continue;
+        const rad = ((it.rot || 0) * Math.PI) / 180;
+        ox += -Math.sin(rad);
+        oz += Math.cos(rad);
+      }
+      const len = Math.hypot(ox, oz);
+      if (len < 0.01) return { x: -0.45, z: 0.89 };
+      return { x: ox / len, z: oz / len };
+    }
+
     setCameraPreset(preset) {
       if (!this.data) return;
       const { w, d } = this.data.room;
       const span = Math.max(w, d);
+      const open = this.getOpenDirection();
+      const openYaw = Math.atan2(open.x, open.z);
       this.activeCam = preset;
       if (preset === 'corner-sw') {
-        this.cam = { yaw: -0.62, pitch: 0.34, dist: span * 1.48, target: [w * 0.56, 36, d * 0.44] };
+        // Primary open corner looking diagonally into the main cabinet walls
+        this.cam = {
+          yaw: openYaw - 0.18,
+          pitch: 0.34,
+          dist: span * 1.18,
+          target: [w * 0.5 - open.x * w * 0.14, 38, d * 0.5 - open.z * d * 0.14],
+        };
       } else if (preset === 'corner-se') {
-        this.cam = { yaw: 0.65, pitch: 0.34, dist: span * 1.48, target: [w * 0.46, 36, d * 0.46] };
+        // Secondary open angle swept around the open side
+        this.cam = {
+          yaw: openYaw + 0.58,
+          pitch: 0.34,
+          dist: span * 1.18,
+          target: [w * 0.5 - open.x * w * 0.1, 38, d * 0.5 - open.z * d * 0.1],
+        };
       } else if (preset === 'sink') {
         const sink = this.data.items.find((i) => i.role === 'sink');
-        this.cam = {
-          yaw: 0.08, pitch: 0.24, dist: span * 1.15,
-          target: sink ? [sink.cx, 38, Math.max(18, sink.cy)] : [w * 0.5, 38, d * 0.3],
-        };
+        if (sink) {
+          const rad = ((sink.rot || 0) * Math.PI) / 180;
+          const fx = -Math.sin(rad);
+          const fz = Math.cos(rad);
+          this.cam = {
+            yaw: Math.atan2(fx, fz),
+            pitch: 0.22,
+            dist: span * 0.86,
+            target: [sink.cx, 40, sink.cy],
+          };
+        } else {
+          this.cam = { yaw: openYaw, pitch: 0.24, dist: span * 1.05, target: [w * 0.5, 38, d * 0.5] };
+        }
       } else if (preset === 'island') {
         const isl = this.data.items.find((i) => i.type === 'island');
-        this.cam = {
-          yaw: -0.35, pitch: 0.28, dist: span * 1.18,
-          target: isl ? [isl.cx, 34, isl.cy] : [w * 0.5, 34, d * 0.55],
-        };
+        if (isl) {
+          const rad = ((isl.rot || 0) * Math.PI) / 180;
+          const fx = -Math.sin(rad);
+          const fz = Math.cos(rad);
+          // Stand on the island's seating side, slightly angled along the open direction
+          const iyaw = Math.atan2(fx + open.x * 0.45, fz + open.z * 0.45);
+          this.cam = {
+            yaw: iyaw,
+            pitch: 0.28,
+            dist: span * 0.92,
+            target: [isl.cx, 36, isl.cy],
+          };
+        } else {
+          this.cam = { yaw: openYaw, pitch: 0.28, dist: span * 1.05, target: [w * 0.5, 34, d * 0.5] };
+        }
       } else if (preset === 'overview') {
-        this.cam = { yaw: -0.28, pitch: 1.02, dist: span * 1.72, target: [w * 0.5, 22, d * 0.5] };
+        this.cam = {
+          yaw: openYaw,
+          pitch: 1.0,
+          dist: span * 1.62,
+          target: [w * 0.5, 22, d * 0.5],
+        };
       }
       this.lastCutawayKey = '';
       this.render();
