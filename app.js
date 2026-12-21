@@ -2352,6 +2352,7 @@
   // Export / Import Dialog
   const dialogExport = document.getElementById('dialog-export');
   const jsonPreview = document.getElementById('export-json-preview');
+  const aiPromptPreview = document.getElementById('export-ai-prompt');
 
   function getExportPayload() {
     return JSON.stringify({
@@ -2366,9 +2367,105 @@
     }, null, 2);
   }
 
+  function buildAiRenderPrompt() {
+    const { w, d, shape, notchW, notchD } = state.room;
+    const t = state.theme || {};
+    const h = state.heights || {};
+    const wallNames = { n: 'North', e: 'East', s: 'South', w: 'West' };
+    const walls = { n: [], e: [], s: [], w: [] };
+    const freestanding = [];
+
+    for (const it of state.items) {
+      if (it.layer === 'counter') continue;
+      if (it.type === 'island' || it.type === 'dining-table' || it.type === 'stool') {
+        freestanding.push(it);
+        continue;
+      }
+      const b = itemBox(it);
+      const dists = [
+        { k: 'n', v: b.y },
+        { k: 's', v: d - b.y2 },
+        { k: 'w', v: b.x },
+        { k: 'e', v: w - b.x2 },
+      ].sort((a, c) => a.v - c.v);
+      const wall = dists[0].k;
+      const pos = (wall === 'n' || wall === 's') ? it.cx : it.cy;
+      walls[wall].push({ item: it, pos });
+    }
+
+    const wallLines = ['n', 'e', 's', 'w'].map((wk) => {
+      const ops = state.openings
+        .filter((o) => o.wall === wk)
+        .sort((a, b) => a.offset - b.offset)
+        .map((o) => `${o.w}" ${o.name} (offset ${Math.round(o.offset)}")`);
+      const items = walls[wk]
+        .sort((a, b) => a.pos - b.pos)
+        .map(({ item }) => `${Math.round(item.w)}" ${item.name}`);
+      const parts = [];
+      if (ops.length) parts.push(`Openings: ${ops.join(', ')}`);
+      else parts.push('Openings: NONE (solid wall)');
+      if (items.length) parts.push(`Items (${wk === 'n' || wk === 's' ? 'West→East' : 'North→South'}): ${items.join(' → ')}`);
+      return `- ${wallNames[wk]} wall (${wk === 'n' || wk === 's' ? formatDim(w, 'ft-in') : formatDim(d, 'ft-in')}): ${parts.join(' | ')}`;
+    });
+
+    const centerLines = freestanding.map((it) => {
+      const orient = (it.rot === 90 || it.rot === 270) ? 'North–South' : 'East–West';
+      if (it.type === 'island') {
+        const seatingDir = { 0: 'South', 90: 'West', 180: 'North', 270: 'East' }[it.rot] || 'front';
+        return `- Island: ${Math.round(it.w)}" × ${Math.round(it.d)}", long side runs ${orient}, ${it.stools || 0} counter stools on the ${seatingDir} overhang (${it.overhang || 0}" overhang).`;
+      }
+      if (it.type === 'dining-table') {
+        return `- Dining Table: ${Math.round(it.w)}" × ${Math.round(it.d)}", long side runs ${orient}, ${it.sideChairs || 0} chairs per long side, ${it.endChairs || 0} end chairs.`;
+      }
+      return `- ${it.name}: ${Math.round(it.w)}" × ${Math.round(it.d)}".`;
+    });
+
+    const shapeNote = shape && shape !== 'rect'
+      ? `L-shape room with ${notchW}" × ${notchD}" cutout at ${shape.toUpperCase()}`
+      : 'Rectangular room';
+
+    return [
+      `Generate photorealistic interior architectural photographs (16:9 landscape, natural daylight, 24mm lens, straight vertical lines, no text/labels/watermarks) of "${state.projectName || 'Kitchen Studio'}".`,
+      '',
+      'ANGLES TO GENERATE: Create 1 photorealistic render matching EACH attached 3D angle PNG (Angle 1: Corner A, Angle 2: Corner B, Angle 3: Sink View, Angle 4: Overview). If your tool can only output 1 image per reply, start with Angle 1 and keep the exact same fixtures, colors, and materials across subsequent angles.',
+      '',
+      'IMPORTANT: Use the attached 3D angle PNGs (especially overview) as strict geometry references. Follow every wall opening, cabinet position, and island/table orientation accurately. DO NOT invent extra windows, doors, or openings beyond those listed below.',
+      '',
+      `ROOM: ${formatDim(w, 'ft-in')} wide (West–East) × ${formatDim(d, 'ft-in')} deep (North–South), ${shapeNote}. Ceiling height ${h.ceiling || 96}", countertop height ${(h.baseCab || 34.5) + (h.counterThick || 1.5)}", upper cabinets from ${h.upperBottom || 54}" to ${(h.upperBottom || 54) + (h.upperHeight || 36)}".`,
+      '',
+      'COLOR PALETTE & MATERIALS:',
+      `- Base cabinets & tall units: ${t.baseColor || '#f6f8f2'} shaker doors`,
+      `- Upper cabinets: ${t.upperColor || '#f1eee7'} shaker doors`,
+      `- Island & dining table: ${t.islandColor || '#756161'}`,
+      `- Countertops: ${t.counterColor || '#edeae2'} honed quartz`,
+      `- Backsplash: ${t.backsplashColor || '#e7e4dc'} subway tile`,
+      `- Floor: ${t.floorColor || '#d8c4b0'} wide-plank wood flooring`,
+      `- Walls: ${t.wallColor || '#f3f0e9'} matte plaster`,
+      `- Hardware & faucet: ${t.hardware || '#b89445'}`,
+      '',
+      'WALL-BY-WALL LAYOUT:',
+      ...wallLines,
+      ...(centerLines.length ? ['', 'CENTER PIECES:', ...centerLines] : []),
+    ].join('\n');
+  }
+
   document.getElementById('btn-export').addEventListener('click', () => {
     jsonPreview.value = getExportPayload();
+    if (aiPromptPreview) aiPromptPreview.value = buildAiRenderPrompt();
     dialogExport.showModal();
+  });
+
+  document.getElementById('btn-copy-ai-prompt').addEventListener('click', async () => {
+    const label = document.querySelector('#btn-copy-ai-prompt .btn-step-label');
+    try {
+      await navigator.clipboard.writeText(buildAiRenderPrompt());
+      if (label) {
+        label.textContent = 'Copied!';
+        setTimeout(() => { label.textContent = 'Copy AI Prompt'; }, 1400);
+      }
+    } catch (_) {
+      if (aiPromptPreview) aiPromptPreview.select();
+    }
   });
 
   document.getElementById('btn-copy-json').addEventListener('click', async () => {

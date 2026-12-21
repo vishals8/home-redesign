@@ -292,32 +292,59 @@
   </dialog>
 
   <!-- Export / Import Dialog -->
-  <dialog id="dialog-export" class="modal" aria-labelledby="dialog-export-title">
+  <dialog id="dialog-export" class="modal modal-export" aria-labelledby="dialog-export-title">
     <form method="dialog" class="modal-card">
       <div class="modal-head">
-        <h2 id="dialog-export-title">Save &amp; Export</h2>
+        <h2 id="dialog-export-title">Export &amp; AI Renders</h2>
         <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
-        <p class="field-help">Your layout and theme auto-save in this browser. Export everything together (JSON + 4 crisp 3D angle PNGs) or pick an individual file below.</p>
-        <button class="btn btn-primary" type="button" id="btn-export-bundle" style="width:100%">Export All (JSON with Theme + 4 3D Angles)</button>
-        <div class="export-actions">
-          <button class="btn btn-subtle" type="button" id="btn-export-json">Download JSON (with Theme)</button>
-          <button class="btn btn-subtle" type="button" id="btn-export-png">Download 2D PNG</button>
-          <button class="btn btn-subtle" type="button" id="btn-export-svg">Download 2D SVG</button>
-          <label class="btn btn-subtle file-btn">
-            Import Layout JSON
-            <input type="file" id="input-import-json" accept="application/json,.json" hidden>
-          </label>
-        </div>
-        <div class="divider"></div>
-        <label class="field">
-          <span>Layout JSON Snapshot</span>
-          <textarea id="export-json-preview" rows="6" readonly></textarea>
-        </label>
+        <section class="ai-prompt-box" aria-label="AI render instructions">
+          <div class="ai-prompt-head">
+            <span class="ai-badge">Coming Soon</span>
+            <strong>Built-in AI renders are coming soon</strong>
+          </div>
+          <p class="field-help">Until then, generate realistic photos in your own AI tool (Gemini, ChatGPT, etc.):</p>
+          <div class="export-hero-actions">
+            <button class="btn btn-primary btn-step" type="button" id="btn-export-bundle">
+              <span class="step-pill" aria-hidden="true">1</span>
+              <span>Export All (JSON + 4 PNGs)</span>
+            </button>
+            <button class="btn btn-primary btn-step" type="button" id="btn-copy-ai-prompt">
+              <span class="step-pill" aria-hidden="true">2</span>
+              <span class="btn-step-label">Copy AI Prompt</span>
+            </button>
+          </div>
+          <p class="field-help export-step-note"><b>3.</b> Upload the 4 downloaded 3D PNGs + paste the prompt into your AI tool.</p>
+        </section>
+
+        <details class="export-more">
+          <summary>More options (individual files, import &amp; raw data)</summary>
+          <div class="export-more-body">
+            <div class="export-actions">
+              <button class="btn btn-subtle" type="button" id="btn-export-json">Download JSON (with Theme)</button>
+              <button class="btn btn-subtle" type="button" id="btn-export-png">Download 2D PNG</button>
+              <button class="btn btn-subtle" type="button" id="btn-export-svg">Download 2D SVG</button>
+              <label class="btn btn-subtle file-btn">
+                Import Layout JSON
+                <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+              </label>
+            </div>
+            <label class="field">
+              <span>AI Render Prompt</span>
+              <textarea id="export-ai-prompt" rows="5" readonly aria-label="Generated AI render prompt"></textarea>
+            </label>
+            <label class="field">
+              <span class="field-label-row">
+                <span>Layout JSON Snapshot</span>
+                <button class="btn btn-subtle btn-xs" type="button" id="btn-copy-json">Copy JSON</button>
+              </span>
+              <textarea id="export-json-preview" rows="5" readonly></textarea>
+            </label>
+          </div>
+        </details>
       </div>
       <div class="modal-foot">
-        <button class="btn btn-subtle" type="button" id="btn-copy-json">Copy JSON</button>
         <button class="btn btn-subtle" value="cancel" type="submit">Done</button>
       </div>
     </form>
@@ -358,6 +385,13 @@
             <div>
               <strong>Save the config and different viewports</strong>
               <p>Use <b>Export</b> to download your layout JSON (with theme &amp; heights) alongside 4 crisp 3D angle PNGs.</p>
+            </div>
+          </li>
+          <li class="welcome-step">
+            <span class="welcome-num" aria-hidden="true">4</span>
+            <div>
+              <strong>AI renders <span class="ai-badge ai-badge-inline">Coming Soon</span></strong>
+              <p>Built-in AI renders are coming soon—until then, copy the generated prompt from <b>Export</b> and use it with your 3D PNGs in your own AI tool.</p>
             </div>
           </li>
         </ol>
