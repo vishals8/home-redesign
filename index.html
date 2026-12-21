@@ -10,25 +10,28 @@
   <div class="app-shell">
     <!-- Top Toolbar -->
     <header class="topbar" role="banner">
-      <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2"/>
-          <path d="M3 9h18M9 9v12"/>
-          <rect x="12.5" y="13" width="5.5" height="4" rx="0.8"/>
-        </svg>
-        <div class="brand-text">
-          <h1>Kitchen Studio</h1>
-          <span class="brand-sub" id="room-summary-pill">14' 0" × 12' 0"</span>
+      <div class="toolbar-zone toolbar-left">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 9h18M9 9v12"/>
+            <rect x="12.5" y="13" width="5.5" height="4" rx="0.8"/>
+          </svg>
+          <div class="brand-text">
+            <h1 id="project-title">Kitchen Studio</h1>
+            <span class="brand-sub" id="room-summary-pill">14' 0" × 12' 0"</span>
+          </div>
         </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
         <div class="mode-switch" role="group" aria-label="View mode">
           <button class="mode-btn is-active" id="btn-mode-2d" type="button" aria-pressed="true">2D Plan</button>
           <button class="mode-btn" id="btn-mode-3d" type="button" aria-pressed="false">3D View</button>
         </div>
       </div>
 
-      <div class="toolbar-group" role="group" aria-label="Room and layout">
+      <div class="toolbar-zone toolbar-center toolbar-2d-only" role="group" aria-label="Canvas settings and overlays">
         <button class="btn btn-subtle" id="btn-room-setup" type="button" title="Edit room dimensions and shape">
-          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 17V3h14M3 8h3M3 13h3M8 3v3M13 3v3"/><path d="M9 17h8V9"/></svg>
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 17V3h14M3 8h3M3 13h3M8 3v3M13 3v3"/><path d="M9 17h8V9"/></svg>
           Room Size
         </button>
         <label class="select-wrap" title="Measurement units">
@@ -49,25 +52,28 @@
             <option value="0">Free</option>
           </select>
         </label>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <div class="seg-group" role="group" aria-label="Overlays">
+          <button class="btn btn-toggle is-active" id="btn-toggle-dims" type="button" aria-pressed="true" title="Toggle dimensions">Dims</button>
+          <button class="btn btn-toggle is-active" id="btn-toggle-clearance" type="button" aria-pressed="true" title="Toggle appliance &amp; walkway clearances">Clearance</button>
+          <button class="btn btn-toggle is-active" id="btn-toggle-triangle" type="button" aria-pressed="true" title="Toggle work triangle">Triangle</button>
+          <button class="btn btn-toggle is-active" id="btn-toggle-wall-cabs" type="button" aria-pressed="true" title="Show or hide upper/wall cabinets">Uppers</button>
+        </div>
       </div>
 
-      <div class="toolbar-group" role="group" aria-label="Overlays">
-        <button class="btn btn-toggle is-active" id="btn-toggle-dims" type="button" aria-pressed="true" title="Toggle dimensions">Dims</button>
-        <button class="btn btn-toggle is-active" id="btn-toggle-clearance" type="button" aria-pressed="true" title="Toggle appliance & walkway clearances">Clearance</button>
-        <button class="btn btn-toggle is-active" id="btn-toggle-triangle" type="button" aria-pressed="true" title="Toggle work triangle">Triangle</button>
-        <button class="btn btn-toggle is-active" id="btn-toggle-wall-cabs" type="button" aria-pressed="true" title="Show or hide upper/wall cabinets">Uppers</button>
-      </div>
-
-      <div class="toolbar-group" role="group" aria-label="History and actions">
-        <button class="btn btn-icon" id="btn-undo" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 5L3 9l4 4"/><path d="M3 9h9a5 5 0 0 1 0 10h-2"/></svg>
-        </button>
-        <button class="btn btn-icon" id="btn-redo" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 5l4 4-4 4"/><path d="M17 9H8a5 5 0 0 0 0 10h2"/></svg>
-        </button>
+      <div class="toolbar-zone toolbar-right" role="group" aria-label="History and actions">
+        <div class="icon-pair" role="group" aria-label="Undo and redo">
+          <button class="btn btn-icon" id="btn-undo" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 5L3 9l4 4"/><path d="M3 9h9a5 5 0 0 1 0 10h-2"/></svg>
+          </button>
+          <button class="btn btn-icon" id="btn-redo" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 5l4 4-4 4"/><path d="M17 9H8a5 5 0 0 0 0 10h2"/></svg>
+          </button>
+        </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
         <button class="btn btn-subtle" id="btn-presets" type="button" title="Load starter layout">Presets</button>
-        <button class="btn btn-subtle" id="btn-export" type="button" title="Save, load, or export blueprint">Export</button>
-        <button class="btn btn-icon" id="btn-help" type="button" title="Getting started &amp; upload layout" aria-label="Getting started">?</button>
+        <button class="btn btn-primary" id="btn-export" type="button" title="Save, load, or export blueprint">Export</button>
+        <button class="btn btn-subtle btn-icon btn-help" id="btn-help" type="button" title="Getting started &amp; upload layout" aria-label="Getting started">?</button>
       </div>
     </header>
 
@@ -199,6 +205,10 @@
         <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
+        <label class="field">
+          <span>Project Name</span>
+          <input type="text" id="input-project-name" placeholder="e.g. Main Kitchen Remodel">
+        </label>
         <p class="field-help">Enter your kitchen's interior wall-to-wall dimensions in inches (or use decimals / feet' inches" notation like <code>14' 6"</code>).</p>
         <div class="form-grid-2">
           <label class="field">
@@ -353,6 +363,11 @@
         </ol>
 
         <div class="divider"></div>
+
+        <label class="field">
+          <span>Project Name</span>
+          <input type="text" id="input-welcome-project-name" placeholder="e.g. Main Kitchen Remodel">
+        </label>
 
         <div class="welcome-upload-row">
           <div class="welcome-upload-copy">

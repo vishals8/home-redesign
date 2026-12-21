@@ -193,6 +193,7 @@
 
   // ---- Application State ----
   let state = {
+    projectName: 'Kitchen Studio',
     room: null,
     openings: [],
     items: [],
@@ -237,6 +238,18 @@
   const layerSelection = document.getElementById('layer-selection');
 
   const roomSummaryPill = document.getElementById('room-summary-pill');
+  const projectTitleEl = document.getElementById('project-title');
+
+  function getProjectSlug() {
+    const clean = String(state.projectName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return clean && clean !== 'kitchen-studio' ? clean : 'kitchen';
+  }
+
+  function syncProjectTitle() {
+    const name = String(state.projectName || '').trim() || 'Kitchen Studio';
+    if (projectTitleEl) projectTitleEl.textContent = name;
+    document.title = name === 'Kitchen Studio' ? 'Kitchen Studio — Layout Planner' : `${name} — Kitchen Studio`;
+  }
   const catalogList = document.getElementById('catalog-list');
   const categoryTabs = document.getElementById('category-tabs');
   const catalogSearch = document.getElementById('catalog-search');
@@ -329,6 +342,7 @@
   function persist() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        projectName: state.projectName,
         room: state.room,
         openings: state.openings,
         items: state.items,
@@ -352,6 +366,7 @@
           state.items = (saved.items || []).map((it) => (
             it.type === 'countertop' ? { ...it, layer: 'counter' } : it
           ));
+          if (saved.projectName) state.projectName = String(saved.projectName);
           if (saved.unit) state.unit = saved.unit;
           if (saved.snap !== undefined) state.snap = saved.snap;
           if (saved.overlays) state.overlays = { ...state.overlays, ...saved.overlays };
@@ -668,7 +683,7 @@
       }, g);
       el('rect', {
         x, y, width: w, height: d,
-        fill: type === 'floating-shelf' ? 'rgba(254, 243, 199, 0.35)' : 'rgba(219, 234, 254, 0.38)',
+        fill: type === 'floating-shelf' ? 'rgba(254, 243, 199, 0.32)' : 'rgba(147, 197, 253, 0.24)',
         stroke: 'none',
       }, g);
       el('line', { x1: x, y1: y + d - 1, x2: x + w, y2: y + d - 1, stroke: '#2563eb', 'stroke-width': 0.35, 'stroke-dasharray': '1.5 1.2' }, g);
@@ -743,7 +758,7 @@
       const tuck = 4; // inches under table edge
       const drawChair = (cxL, cyL, cRot) => {
         const cg = el('g', { transform: `translate(${cxL}, ${cyL}) rotate(${cRot})`, 'pointer-events': 'none' }, g);
-        el('rect', { x: -cw / 2, y: -cd / 2, width: cw, height: cd, rx: 2, fill: '#fff', stroke: '#64748b', 'stroke-width': 0.5 }, cg);
+        el('rect', { x: -cw / 2, y: -cd / 2, width: cw, height: cd, rx: 2, fill: '#e5e1d8', stroke: '#475569', 'stroke-width': 0.55 }, cg);
         // Backrest bar along +Y (outer edge)
         el('rect', { x: -cw / 2 + 1, y: cd / 2 - 2.6, width: cw - 2, height: 2.6, rx: 1, fill: '#475569', opacity: 0.72 }, cg);
       };
@@ -910,7 +925,7 @@
     el('polygon', {
       points: polyStr,
       fill: 'url(#grid-major)',
-      stroke: '#1e242b',
+      stroke: 'var(--wall-stroke)',
       'stroke-width': wallT,
       'stroke-linejoin': 'miter',
     }, layerRoom);
@@ -919,7 +934,7 @@
     el('polygon', {
       points: polyStr,
       fill: 'none',
-      stroke: '#0f172a',
+      stroke: 'var(--wall-stroke-inner)',
       'stroke-width': 0.7,
     }, layerRoom);
 
@@ -946,7 +961,7 @@
           'font-size': 3.3,
           'font-weight': '600',
           'font-family': 'var(--font-sans)',
-          fill: '#94a3b8',
+          fill: 'var(--wall-label)',
           'letter-spacing': '0.06em',
           transform: rot ? `rotate(${rot} ${tx} ${ty})` : undefined,
         }, layerRoom);
@@ -981,33 +996,34 @@
           y: -item.d / 2 - c,
           width: item.w + c * 2,
           height: item.d + c * 2,
-          fill: 'none',
-          stroke: 'rgba(180, 83, 9, 0.32)',
-          'stroke-width': 0.55,
+          fill: 'rgba(251, 191, 36, 0.05)',
+          stroke: 'rgba(251, 191, 36, 0.72)',
+          'stroke-width': 0.65,
           'stroke-dasharray': '2.5 2',
           rx: 2,
         }, g);
       } else {
+        const isWarm = item.type === 'fridge' || item.type === 'fridge-counter' || item.type === 'range';
         el('rect', {
           x, y,
           width: item.w,
           height: item.clearance,
-          fill: item.type === 'fridge' || item.type === 'range' ? 'rgba(180, 83, 9, 0.06)' : 'rgba(59, 130, 246, 0.05)',
-          stroke: item.type === 'fridge' || item.type === 'range' ? 'rgba(180, 83, 9, 0.35)' : 'rgba(59, 130, 246, 0.28)',
-          'stroke-width': 0.45,
+          fill: isWarm ? 'rgba(251, 191, 36, 0.13)' : 'rgba(96, 165, 250, 0.14)',
+          stroke: isWarm ? 'rgba(251, 191, 36, 0.68)' : 'rgba(96, 165, 250, 0.65)',
+          'stroke-width': 0.6,
           'stroke-dasharray': '2 1.6',
         }, g);
         // Appliance door swing arc for fridge / dishwasher
         if (item.type === 'dishwasher') {
           el('path', {
             d: `M ${x} ${y} L ${x} ${y + 24} A 24 24 0 0 0 ${x + item.w} ${y + 24} L ${x + item.w} ${y}`,
-            fill: 'none', stroke: 'rgba(37, 99, 235, 0.32)', 'stroke-width': 0.45,
+            fill: 'none', stroke: 'rgba(147, 197, 253, 0.75)', 'stroke-width': 0.6,
           }, g);
         } else if (item.type === 'fridge' || item.type === 'fridge-counter') {
           const hw = item.w / 2;
           el('path', {
             d: `M ${x} ${y} A ${hw} ${hw} 0 0 0 ${x + hw} ${y + hw} M ${x + item.w} ${y} A ${hw} ${hw} 0 0 1 ${x + hw} ${y + hw}`,
-            fill: 'none', stroke: 'rgba(180, 83, 9, 0.42)', 'stroke-width': 0.5,
+            fill: 'none', stroke: 'rgba(251, 191, 36, 0.8)', 'stroke-width': 0.65,
           }, g);
         }
       }
@@ -1081,8 +1097,8 @@
       }, g);
 
       if (op.type === 'opening-window') {
-        el('line', { x1: -ow / 2, y1: -wallT / 2, x2: ow / 2, y2: -wallT / 2, stroke: '#1e242b', 'stroke-width': 0.7 }, g);
-        el('line', { x1: -ow / 2, y1: wallT / 2, x2: ow / 2, y2: wallT / 2, stroke: '#1e242b', 'stroke-width': 0.7 }, g);
+        el('line', { x1: -ow / 2, y1: -wallT / 2, x2: ow / 2, y2: -wallT / 2, stroke: 'var(--wall-stroke)', 'stroke-width': 0.7 }, g);
+        el('line', { x1: -ow / 2, y1: wallT / 2, x2: ow / 2, y2: wallT / 2, stroke: 'var(--wall-stroke)', 'stroke-width': 0.7 }, g);
         el('rect', { x: -ow / 2, y: -1.1, width: ow, height: 2.2, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 0.55 }, g);
       } else if (op.type === 'opening-slider') {
         el('rect', { x: -ow / 2, y: -1.4, width: ow / 2 + 1, height: 1.4, fill: '#bae6fd', stroke: '#0369a1', 'stroke-width': 0.5 }, g);
@@ -1099,8 +1115,8 @@
         }, g);
       } else {
         // Open passway / archway
-        el('line', { x1: -ow / 2, y1: -wallT / 2, x2: -ow / 2, y2: wallT / 2, stroke: '#1e242b', 'stroke-width': 0.9 }, g);
-        el('line', { x1: ow / 2, y1: -wallT / 2, x2: ow / 2, y2: wallT / 2, stroke: '#1e242b', 'stroke-width': 0.9 }, g);
+        el('line', { x1: -ow / 2, y1: -wallT / 2, x2: -ow / 2, y2: wallT / 2, stroke: 'var(--wall-stroke)', 'stroke-width': 0.9 }, g);
+        el('line', { x1: ow / 2, y1: -wallT / 2, x2: ow / 2, y2: wallT / 2, stroke: 'var(--wall-stroke)', 'stroke-width': 0.9 }, g);
         el('line', { x1: -ow / 2, y1: 0, x2: ow / 2, y2: 0, stroke: '#94a3b8', 'stroke-width': 0.5, 'stroke-dasharray': '2 1.8' }, g);
       }
     }
@@ -1183,7 +1199,7 @@
     el('line', { x1: w, y1: -wallT - 1, x2: w, y2: -off - 2.5, stroke: 'var(--dim-color)', 'stroke-width': 0.3 }, layerDims);
     const wPill = el('rect', { x: w / 2 - 14, y: -off - 3.6, width: 28, height: 7.2, rx: 2, fill: 'var(--bg-canvas)' }, layerDims);
     wPill.setAttribute('opacity', '0.95');
-    const wt = el('text', { x: w / 2, y: -off + 0.3, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 4.1, 'font-weight': '700', 'font-family': 'var(--font-mono)', fill: '#1e293b' }, layerDims);
+    const wt = el('text', { x: w / 2, y: -off + 0.3, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 4.1, 'font-weight': '700', 'font-family': 'var(--font-mono)', fill: 'var(--dim-text)' }, layerDims);
     wt.textContent = formatDim(w);
 
     // Left overall depth dimension line
@@ -1194,7 +1210,7 @@
     const dt = el('text', {
       x: -off + 0.2, y: d / 2,
       'text-anchor': 'middle', 'dominant-baseline': 'middle',
-      'font-size': 4.1, 'font-weight': '700', 'font-family': 'var(--font-mono)', fill: '#1e293b',
+      'font-size': 4.1, 'font-weight': '700', 'font-family': 'var(--font-mono)', fill: 'var(--dim-text)',
       transform: `rotate(-90 ${-off + 0.2} ${d / 2})`,
     }, layerDims);
     dt.textContent = formatDim(d);
@@ -1323,8 +1339,8 @@
     wrap.setAttribute('aria-hidden', 'true');
 
     if (spec.layer === 'opening') {
-      el('line', { x1: -22, y1: 0, x2: 22, y2: 0, stroke: '#1e242b', 'stroke-width': 4 }, wrap);
-      el('line', { x1: -12, y1: 0, x2: 12, y2: 0, stroke: '#fff', 'stroke-width': 4.4 }, wrap);
+      el('line', { x1: -22, y1: 0, x2: 22, y2: 0, stroke: 'var(--wall-stroke)', 'stroke-width': 4 }, wrap);
+      el('line', { x1: -12, y1: 0, x2: 12, y2: 0, stroke: 'var(--bg-surface)', 'stroke-width': 4.4 }, wrap);
       if (spec.type === 'opening-window') {
         el('rect', { x: -12, y: -1.5, width: 24, height: 3, fill: '#bae6fd', stroke: '#0284c7', 'stroke-width': 0.8 }, wrap);
       } else if (spec.type === 'opening-slider') {
@@ -2256,6 +2272,7 @@
   });
 
   document.getElementById('btn-room-setup').addEventListener('click', () => {
+    document.getElementById('input-project-name').value = state.projectName === 'Kitchen Studio' ? '' : (state.projectName || '');
     document.getElementById('input-room-w').value = formatDim(state.room.w);
     document.getElementById('input-room-d').value = formatDim(state.room.d);
     document.getElementById('input-wall-t').value = `${state.room.wallT}"`;
@@ -2274,6 +2291,9 @@
 
   document.getElementById('form-room').addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'apply') return;
+    const pName = document.getElementById('input-project-name').value.trim();
+    state.projectName = pName || 'Kitchen Studio';
+    syncProjectTitle();
     const nw = clamp(parseDim(document.getElementById('input-room-w').value, state.room.w), 60, 600);
     const nd = clamp(parseDim(document.getElementById('input-room-d').value, state.room.d), 60, 600);
     state.room = {
@@ -2336,6 +2356,7 @@
   function getExportPayload() {
     return JSON.stringify({
       version: 2,
+      projectName: state.projectName || 'Kitchen Studio',
       unit: state.unit,
       room: state.room,
       openings: state.openings,
@@ -2370,15 +2391,16 @@
   }
 
   document.getElementById('btn-export-json').addEventListener('click', () => {
-    downloadBlob(new Blob([getExportPayload()], { type: 'application/json' }), 'kitchen-layout.json');
+    downloadBlob(new Blob([getExportPayload()], { type: 'application/json' }), `${getProjectSlug()}-layout.json`);
   });
 
   document.getElementById('btn-export-bundle').addEventListener('click', () => {
-    downloadBlob(new Blob([getExportPayload()], { type: 'application/json' }), 'kitchen-layout.json');
+    const slug = getProjectSlug();
+    downloadBlob(new Blob([getExportPayload()], { type: 'application/json' }), `${slug}-layout.json`);
     const k = ensure3D();
     if (k) {
       k.setData({ room: state.room, openings: state.openings, items: state.items }, state.theme, state.heights);
-      k.captureFourAngles();
+      k.captureFourAngles(slug);
     }
   });
 
@@ -2389,6 +2411,10 @@
       try {
         const data = JSON.parse(String(reader.result));
         if (!data.room || !data.room.w || !data.room.d) throw new Error('Invalid layout file');
+        const fallbackName = file.name ? file.name.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').trim() : '';
+        state.projectName = (typeof data.projectName === 'string' && data.projectName.trim())
+          ? data.projectName.trim()
+          : (fallbackName || 'Kitchen Studio');
         state.room = data.room;
         state.openings = data.openings || [];
         state.items = (data.items || []).map((it) => (
@@ -2399,6 +2425,7 @@
         if (data.heights) state.heights = { ...state.heights, ...data.heights };
         state.selectedId = null;
         state.selectedKind = null;
+        syncProjectTitle();
         pushHistory();
         zoomFit();
         renderAll();
@@ -2440,7 +2467,7 @@
   }
 
   document.getElementById('btn-export-svg').addEventListener('click', () => {
-    downloadBlob(new Blob([buildStandaloneSvgString()], { type: 'image/svg+xml' }), 'kitchen-blueprint.svg');
+    downloadBlob(new Blob([buildStandaloneSvgString()], { type: 'image/svg+xml' }), `${getProjectSlug()}-blueprint.svg`);
   });
 
   document.getElementById('btn-export-png').addEventListener('click', () => {
@@ -2458,7 +2485,7 @@
       ctx.drawImage(img, 0, 0);
       URL.revokeObjectURL(url);
       canvas.toBlob((blob) => {
-        if (blob) downloadBlob(blob, 'kitchen-blueprint.png');
+        if (blob) downloadBlob(blob, `${getProjectSlug()}-blueprint.png`);
       }, 'image/png');
     };
     img.src = url;
@@ -2581,6 +2608,7 @@
 
   function setMode(mode) {
     state.mode = mode;
+    if (appShell) appShell.dataset.mode = mode;
     const is3d = mode === '3d';
     btnMode2d.classList.toggle('is-active', !is3d);
     btnMode2d.setAttribute('aria-pressed', String(!is3d));
@@ -2616,11 +2644,11 @@
   });
   document.getElementById('btn-3d-snapshot').addEventListener('click', () => {
     const k = ensure3D();
-    if (k) k.downloadSnapshot(`kitchen-3d-${k.activeCam}.png`);
+    if (k) k.downloadSnapshot(`${getProjectSlug()}-3d-${k.activeCam}.png`);
   });
   document.getElementById('btn-3d-snap-all').addEventListener('click', () => {
     const k = ensure3D();
-    if (k) k.captureFourAngles();
+    if (k) k.captureFourAngles(getProjectSlug());
   });
 
   // ---- Welcome / Startup Modal ----
@@ -2628,6 +2656,16 @@
   const dialogWelcome = document.getElementById('dialog-welcome');
   const chkWelcomeHide = document.getElementById('chk-welcome-hide');
   const btnWelcomeContinue = document.getElementById('btn-welcome-continue');
+  const inputWelcomeName = document.getElementById('input-welcome-project-name');
+
+  function applyWelcomeProjectName() {
+    if (!inputWelcomeName) return;
+    const val = inputWelcomeName.value.trim();
+    if (val) state.projectName = val;
+    else if (!state.projectName) state.projectName = 'Kitchen Studio';
+    syncProjectTitle();
+    persist();
+  }
 
   function hasSavedLayout() {
     try {
@@ -2642,10 +2680,22 @@
 
   function openWelcomeModal(btnLabel) {
     try { chkWelcomeHide.checked = localStorage.getItem(WELCOME_KEY) === '1'; } catch (_) { /* ignore */ }
+    if (inputWelcomeName) {
+      inputWelcomeName.value = state.projectName === 'Kitchen Studio' ? '' : (state.projectName || '');
+    }
     btnWelcomeContinue.textContent = btnLabel || (hasSavedLayout() ? 'Continue Layout' : 'Use Default Layout');
     if (dialogWelcome && typeof dialogWelcome.showModal === 'function' && !dialogWelcome.open) {
       dialogWelcome.showModal();
     }
+  }
+
+  btnWelcomeContinue.addEventListener('click', applyWelcomeProjectName);
+  if (inputWelcomeName) {
+    inputWelcomeName.addEventListener('input', () => {
+      state.projectName = inputWelcomeName.value.trim() || 'Kitchen Studio';
+      syncProjectTitle();
+      persist();
+    });
   }
 
   chkWelcomeHide.addEventListener('change', () => {
@@ -2658,6 +2708,7 @@
   document.getElementById('btn-help').addEventListener('click', () => openWelcomeModal());
 
   document.getElementById('btn-welcome-empty').addEventListener('click', () => {
+    applyWelcomeProjectName();
     const empty = makePresetLayout('empty');
     state.room = empty.room;
     state.openings = [];
@@ -2685,6 +2736,7 @@
 
   const hadSavedBeforeBoot = hasSavedLayout();
   loadInitialState();
+  syncProjectTitle();
   renderCategoryTabs();
   renderCatalog();
   pushHistory();

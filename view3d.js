@@ -1071,12 +1071,13 @@
       }
     }
 
-    captureFourAngles() {
+    captureFourAngles(prefix = 'kitchen') {
+      const slug = String(prefix || 'kitchen').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'kitchen';
       const angles = [
-        { id: 'corner-sw', file: 'kitchen-3d-angle-1-corner-a.png' },
-        { id: 'corner-se', file: 'kitchen-3d-angle-2-corner-b.png' },
-        { id: 'sink', file: 'kitchen-3d-angle-3-sink.png' },
-        { id: 'overview', file: 'kitchen-3d-angle-4-overview.png' },
+        { id: 'corner-sw', file: `${slug}-3d-angle-1-corner-a.png` },
+        { id: 'corner-se', file: `${slug}-3d-angle-2-corner-b.png` },
+        { id: 'sink', file: `${slug}-3d-angle-3-sink.png` },
+        { id: 'overview', file: `${slug}-3d-angle-4-overview.png` },
       ];
       const prev = { ...this.cam, target: [...this.cam.target] };
       angles.forEach((a, idx) => {

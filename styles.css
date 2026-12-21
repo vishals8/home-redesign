@@ -1,31 +1,42 @@
 :root {
-  color-scheme: light;
-  --bg-app: #eceae4;
-  --bg-panel: #fbfaf8;
-  --bg-panel-alt: #f3f1ec;
-  --bg-canvas: #f7f5f0;
-  --bg-room: #ffffff;
-  --ink: #1e242b;
-  --ink-muted: #5c6470;
-  --ink-subtle: #858d99;
-  --border: #d9d5cc;
-  --border-strong: #bab4a8;
-  --accent: #b45309;
-  --accent-hover: #92400e;
-  --accent-soft: #fef3c7;
-  --accent-blue: #1d4ed8;
-  --accent-blue-soft: rgba(37, 99, 235, 0.12);
-  --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.12);
-  --ok: #15803d;
-  --ok-soft: rgba(21, 128, 61, 0.12);
-  --warn: #c2410c;
-  --warn-soft: rgba(194, 65, 12, 0.12);
-  --grid-minor: rgba(30, 36, 43, 0.06);
-  --grid-major: rgba(30, 36, 43, 0.13);
-  --dim-color: #475569;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+  color-scheme: dark;
+  /* Theme: Dark Studio (Slate) */
+  --bg-app: #111418;
+  --bg-panel: #181c22;
+  --bg-panel-alt: #20252d;
+  --bg-surface: #222831;
+  --bg-hud: rgba(24, 28, 34, 0.92);
+  --bg-canvas: #14171c;
+  --bg-room: #1b2028;
+  --bg-toggle-active: #d97706;
+  --bg-toggle-active-hover: #b45309;
+  --bg-accent-tint: rgba(217, 119, 6, 0.16);
+  --ink: #eef1f5;
+  --ink-muted: #a6b0bd;
+  --ink-subtle: #788391;
+  --border: #2f3742;
+  --border-strong: #46505e;
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(217, 119, 6, 0.22);
+  --accent-blue: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.18);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.14);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.16);
+  --grid-minor: rgba(226, 232, 240, 0.05);
+  --grid-major: rgba(226, 232, 240, 0.12);
+  --dim-color: #9aa5b4;
+  --dim-text: #f1f5f9;
+  --wall-stroke: #cbd5e1;
+  --wall-stroke-inner: #f8fafc;
+  --wall-label: #94a3b8;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.58);
   --radius: 8px;
   --radius-sm: 6px;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
@@ -73,15 +84,93 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  height: 52px;
-  padding: 0 14px;
+  gap: 14px;
+  height: 54px;
+  padding: 0 16px;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   z-index: 20;
   flex-shrink: 0;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar::-webkit-scrollbar {
+  display: none;
+}
+
+.toolbar-zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.toolbar-center {
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.seg-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.seg-group .btn-toggle {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.seg-group .btn-toggle:hover:not(.is-active) {
+  color: var(--ink);
+  background: var(--bg-panel-alt);
+}
+
+.seg-group .btn-toggle.is-active {
+  background: var(--bg-toggle-active);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.icon-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.btn-help {
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+  width: 30px;
+  height: 30px;
+}
+
+.app-shell[data-mode="3d"] .toolbar-2d-only {
+  display: none;
 }
 
 .brand {
@@ -103,9 +192,9 @@ html, body {
 
 .brand-text h1 {
   margin: 0;
-  font-size: 14px;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
 .brand-sub {
@@ -190,8 +279,8 @@ textarea:focus-visible {
 
 .btn-danger {
   color: var(--danger);
-  border-color: rgba(220, 38, 38, 0.3);
-  background: #fff;
+  border-color: rgba(220, 38, 38, 0.35);
+  background: var(--bg-surface);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -208,13 +297,13 @@ textarea:focus-visible {
 }
 
 .btn-toggle.is-active {
-  background: #1f2937;
-  border-color: #1f2937;
-  color: #fff;
+  background: var(--bg-toggle-active);
+  border-color: var(--bg-toggle-active);
+  color: var(--accent-ink);
 }
 
 .btn-toggle.is-active:hover {
-  background: #334155;
+  background: var(--bg-toggle-active-hover);
 }
 
 .btn-icon {
@@ -280,7 +369,7 @@ textarea:focus-visible {
   height: 32px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--bg-surface);
   color: var(--ink-subtle);
 }
 
@@ -360,7 +449,7 @@ textarea:focus-visible {
   padding: 8px 6px 7px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--bg-surface);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -414,7 +503,7 @@ kbd {
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 1.5;
-  background: #fff;
+  background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   color: var(--ink);
@@ -493,7 +582,7 @@ kbd {
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--bg-hud);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   backdrop-filter: blur(4px);
@@ -501,14 +590,14 @@ kbd {
 
 .alert-pill.is-error {
   color: var(--danger);
-  border-color: rgba(220, 38, 38, 0.4);
-  background: rgba(254, 242, 242, 0.96);
+  border-color: var(--danger);
+  background: var(--bg-hud);
 }
 
 .alert-pill.is-warn {
   color: var(--warn);
-  border-color: rgba(194, 65, 12, 0.35);
-  background: rgba(255, 247, 237, 0.96);
+  border-color: var(--warn);
+  background: var(--bg-hud);
 }
 
 .canvas-hud-bottom {
@@ -531,7 +620,7 @@ kbd {
   gap: 4px;
   height: 30px;
   padding: 0 8px;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--bg-hud);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--shadow-sm);
@@ -562,14 +651,14 @@ kbd {
 
 .status-pill.is-ok {
   color: var(--ok);
-  border-color: rgba(21, 128, 61, 0.35);
-  background: rgba(240, 253, 244, 0.95);
+  border-color: var(--ok);
+  background: var(--bg-hud);
 }
 
 .status-pill.is-warn {
   color: var(--warn);
-  border-color: rgba(194, 65, 12, 0.35);
-  background: rgba(255, 247, 237, 0.95);
+  border-color: var(--warn);
+  background: var(--bg-hud);
 }
 
 /* Drag Ghost Preview */
@@ -689,7 +778,7 @@ kbd {
   padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: #fff;
+  background: var(--bg-surface);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -780,20 +869,20 @@ kbd {
 
 .check-item.is-ok {
   background: var(--ok-soft);
-  border-color: rgba(21, 128, 61, 0.25);
-  color: #14532d;
+  border-color: rgba(21, 128, 61, 0.35);
+  color: var(--ok);
 }
 
 .check-item.is-warn {
   background: var(--warn-soft);
-  border-color: rgba(194, 65, 12, 0.25);
-  color: #7c2d12;
+  border-color: rgba(194, 65, 12, 0.35);
+  color: var(--warn);
 }
 
 .check-item.is-error {
   background: var(--danger-soft);
-  border-color: rgba(220, 38, 38, 0.25);
-  color: #7f1d1d;
+  border-color: rgba(220, 38, 38, 0.35);
+  color: var(--danger);
 }
 
 .shortcut-list {
@@ -916,7 +1005,7 @@ dialog.modal::backdrop {
   padding: 12px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--bg-surface);
   text-align: left;
   cursor: pointer;
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -975,7 +1064,7 @@ dialog.modal::backdrop {
     display: none;
   }
   .brand-text h1 {
-    font-size: 13px;
+    font-size: 15px;
   }
   .brand-sub {
     display: none;
@@ -1073,7 +1162,7 @@ dialog.modal::backdrop {
   }
   .mobile-tab.is-active {
     background: var(--accent-soft);
-    color: var(--accent-hover);
+    color: var(--ink);
   }
 }
 
@@ -1119,15 +1208,15 @@ dialog.modal::backdrop {
   display: inline-flex;
   align-items: center;
   padding: 2px;
-  background: var(--bg-panel-alt);
+  gap: 2px;
+  background: var(--bg-app);
   border: 1px solid var(--border);
   border-radius: 7px;
-  margin-left: 6px;
 }
 
 .mode-btn {
-  height: 24px;
-  padding: 0 9px;
+  height: 26px;
+  padding: 0 11px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -1138,14 +1227,15 @@ dialog.modal::backdrop {
   transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
-.mode-btn:hover {
+.mode-btn:hover:not(.is-active) {
   color: var(--ink);
+  background: var(--bg-panel-alt);
 }
 
 .mode-btn.is-active {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 /* 3D WebGL Viewport */
@@ -1191,7 +1281,7 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 4px;
   padding: 3px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--bg-hud);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: var(--shadow-sm);
@@ -1204,8 +1294,8 @@ dialog.modal::backdrop {
 }
 
 .cam-pills .btn.is-active {
-  background: #1f2937;
-  color: #fff;
+  background: var(--bg-toggle-active);
+  color: var(--accent-ink);
 }
 
 .view3d-hud-bottom {
@@ -1228,7 +1318,7 @@ dialog.modal::backdrop {
   justify-content: center;
   padding: 16px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--bg-hud);
   border: 1px solid var(--border);
   color: var(--danger);
   font-weight: 600;
@@ -1250,7 +1340,7 @@ dialog.modal::backdrop {
   padding: 7px 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--bg-surface);
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
@@ -1264,7 +1354,7 @@ dialog.modal::backdrop {
 
 .theme-preset-btn.is-active {
   border-color: var(--accent);
-  background: #fffbeb;
+  background: var(--bg-accent-tint);
 }
 
 .theme-dots {
@@ -1293,7 +1383,7 @@ dialog.modal::backdrop {
   padding: 1px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: #fff;
+  background: var(--bg-surface);
   cursor: pointer;
 }
 
@@ -1339,6 +1429,13 @@ dialog.modal-welcome {
   display: flex;
   align-items: center;
   gap: 9px;
+}
+
+#input-project-name,
+#input-welcome-project-name {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 8px 11px;
 }
 
 .welcome-steps {
@@ -1397,7 +1494,7 @@ dialog.modal-welcome {
   padding: 10px 12px;
   border-radius: var(--radius);
   border: 1px dashed var(--border-strong);
-  background: #fff;
+  background: var(--bg-surface);
 }
 
 .welcome-upload-copy {
