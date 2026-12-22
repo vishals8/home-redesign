@@ -1734,3 +1734,67 @@ dialog.modal .modal-body {
     grid-template-columns: 1fr;
   }
 }
+
+/* 2D Ruler / Tape Measure Tool */
+.btn-ruler {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.btn-ruler:hover:not(.is-active) {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.btn-ruler.is-active {
+  background: #0d9488;
+  border-color: #14b8a6;
+  color: #ffffff;
+}
+
+.kitchen-svg.is-ruler {
+  cursor: crosshair;
+}
+
+.ruler-handle {
+  cursor: grab;
+}
+
+.ruler-handle:active {
+  cursor: grabbing;
+}
+
+.alert-pill.is-ruler {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.55);
+  background: var(--bg-hud);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ruler-clear-btn {
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: #99f6e4;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+
+.ruler-clear-btn:hover {
+  background: rgba(45, 212, 191, 0.18);
+  color: #ffffff;
+}

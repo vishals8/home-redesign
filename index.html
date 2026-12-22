@@ -79,6 +79,16 @@
           <button class="btn btn-toggle is-active" id="btn-toggle-wall-cabs" type="button" aria-pressed="true"
             title="Show or hide upper/wall cabinets">Uppers</button>
         </div>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button class="btn btn-ruler" id="btn-tool-ruler" type="button" aria-pressed="false"
+          title="Measure distance between two points (M)">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"
+            aria-hidden="true">
+            <rect x="2" y="6.5" width="16" height="7" rx="1" />
+            <path d="M5.5 6.5v3M8.5 6.5v2M11.5 6.5v3M14.5 6.5v2" />
+          </svg>
+          Ruler
+        </button>
       </div>
 
       <div class="toolbar-zone toolbar-right" role="group" aria-label="History and actions">
@@ -172,6 +182,7 @@
             <g id="layer-guides"></g>
             <g id="layer-dims"></g>
             <g id="layer-selection"></g>
+            <g id="layer-ruler"></g>
           </g>
         </svg>
 

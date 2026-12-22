@@ -236,6 +236,18 @@
   const layerGuides = document.getElementById('layer-guides');
   const layerDims = document.getElementById('layer-dims');
   const layerSelection = document.getElementById('layer-selection');
+  const layerRuler = document.getElementById('layer-ruler');
+  const btnToolRuler = document.getElementById('btn-tool-ruler');
+
+  // Ruler measurement tool state (ephemeral, never persisted)
+  const ruler = {
+    active: false,
+    a: null,        // { x, y, snapped }
+    b: null,        // { x, y, snapped }
+    pinned: false,  // true once second endpoint placed
+    dragging: null, // 'new' | 'a' | 'b' | null
+    downPos: null,  // screen { x, y } to distinguish tap vs drag
+  };
 
   const roomSummaryPill = document.getElementById('room-summary-pill');
   const projectTitleEl = document.getElementById('project-title');
@@ -1273,6 +1285,40 @@
 
   function renderAlerts(issues) {
     canvasAlerts.innerHTML = '';
+    if (ruler.active) {
+      const d = document.createElement('div');
+      d.className = 'alert-pill is-ruler';
+      if (ruler.a && ruler.b) {
+        const dx = Math.abs(ruler.b.x - ruler.a.x);
+        const dy = Math.abs(ruler.b.y - ruler.a.y);
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.round((Math.atan2(dy, dx) * 180) / Math.PI * 10) / 10;
+        const details = (dx >= 0.5 && dy >= 0.5)
+          ? `  (ΔX ${formatDim(dx)} · ΔY ${formatDim(dy)} · ${angle}°)`
+          : '';
+        const span = document.createElement('span');
+        span.textContent = `Ruler: ${formatDim(dist)}${details}`;
+        d.appendChild(span);
+        const clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'ruler-clear-btn';
+        clr.textContent = 'Clear';
+        clr.addEventListener('click', () => {
+          ruler.a = null;
+          ruler.b = null;
+          ruler.pinned = false;
+          ruler.dragging = null;
+          renderCanvas();
+        });
+        d.appendChild(clr);
+      } else {
+        d.textContent = ruler.a
+          ? 'Ruler — click/tap second point (Shift locks axis)'
+          : 'Ruler — click or drag two points (M / Esc to exit)';
+      }
+      canvasAlerts.appendChild(d);
+      return;
+    }
     if (issues.ruleWarnings && issues.ruleWarnings.length > 0) {
       const d = document.createElement('div');
       d.className = 'alert-pill is-warn';
@@ -1297,6 +1343,209 @@
     }
   }
 
+  // ---- Ruler / Tape Measure Tool ----
+  function setRulerActive(on) {
+    ruler.active = !!on;
+    if (btnToolRuler) {
+      btnToolRuler.classList.toggle('is-active', ruler.active);
+      btnToolRuler.setAttribute('aria-pressed', String(ruler.active));
+    }
+    svg.classList.toggle('is-ruler', ruler.active);
+    if (!ruler.active) {
+      ruler.a = null;
+      ruler.b = null;
+      ruler.pinned = false;
+      ruler.dragging = null;
+      ruler.downPos = null;
+    } else {
+      // Deselect items so ruler feels crisp & distraction-free
+      state.selectedId = null;
+      state.selectedKind = null;
+    }
+    renderAll();
+  }
+
+  function snapRulerPoint(rx, ry, anchor = null, lockAxis = false) {
+    let px = rx;
+    let py = ry;
+    if (anchor && lockAxis) {
+      if (Math.abs(rx - anchor.x) >= Math.abs(ry - anchor.y)) py = anchor.y;
+      else px = anchor.x;
+    }
+
+    const thresh = 4.5;
+    const { w, d } = state.room;
+    const candidates = [
+      [0, 0], [w, 0], [w, d], [0, d],
+    ];
+    const notch = getNotchRect(state.room);
+    if (notch) {
+      candidates.push(
+        [notch.x, notch.y],
+        [notch.x + notch.w, notch.y],
+        [notch.x + notch.w, notch.y + notch.d],
+        [notch.x, notch.y + notch.d],
+      );
+    }
+    for (const it of state.items) {
+      if (it.layer === 'wall' && !state.overlays.wallCabs) continue;
+      const b = itemBox(it);
+      candidates.push(
+        [b.x, b.y], [b.x2, b.y], [b.x2, b.y2], [b.x, b.y2],
+        [b.cx, b.y], [b.cx, b.y2], [b.x, b.cy], [b.x2, b.cy],
+      );
+    }
+
+    let bestDist = thresh;
+    let bestPt = null;
+    for (const [cx, cy] of candidates) {
+      if (anchor && lockAxis) {
+        // Respect axis lock when snapping to corners
+        const aligned = (py === anchor.y && Math.abs(cy - anchor.y) < 0.5)
+          || (px === anchor.x && Math.abs(cx - anchor.x) < 0.5);
+        if (!aligned) continue;
+      }
+      const dist = Math.hypot(px - cx, py - cy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestPt = [cx, cy];
+      }
+    }
+    if (bestPt) return { x: bestPt[0], y: bestPt[1], snapped: true };
+
+    // Soft-snap to room walls if not snapped to a corner
+    let snappedWall = false;
+    if (!(anchor && lockAxis && py === anchor.y)) {
+      if (Math.abs(py) < thresh) { py = 0; snappedWall = true; }
+      else if (Math.abs(py - d) < thresh) { py = d; snappedWall = true; }
+    }
+    if (!(anchor && lockAxis && px === anchor.x)) {
+      if (Math.abs(px) < thresh) { px = 0; snappedWall = true; }
+      else if (Math.abs(px - w) < thresh) { px = w; snappedWall = true; }
+    }
+    if (snappedWall) return { x: px, y: py, snapped: true };
+
+    // Fall back to grid snap (respecting axis lock)
+    const sx = (anchor && lockAxis && px === anchor.x) ? anchor.x : snapValue(px);
+    const sy = (anchor && lockAxis && py === anchor.y) ? anchor.y : snapValue(py);
+    return { x: sx, y: sy, snapped: false };
+  }
+
+  function renderRuler() {
+    if (!layerRuler) return;
+    layerRuler.innerHTML = '';
+    if (!ruler.active || !ruler.a) return;
+
+    const a = ruler.a;
+    const b = ruler.b;
+    const drawEnd = (pt, id) => {
+      if (pt.snapped) {
+        el('circle', {
+          cx: pt.x, cy: pt.y, r: 3.4,
+          fill: 'none', stroke: '#5eead4', 'stroke-width': 0.55,
+          'pointer-events': 'none',
+        }, layerRuler);
+      }
+      el('circle', {
+        cx: pt.x, cy: pt.y, r: isCoarsePointer ? 3.2 : 2.1,
+        fill: '#0d9488', stroke: '#f0fdfa', 'stroke-width': 0.65,
+        class: ruler.pinned ? 'ruler-handle' : undefined,
+        'data-ruler-end': id,
+      }, layerRuler);
+    };
+
+    if (!b) {
+      drawEnd(a, 'a');
+      return;
+    }
+
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy);
+
+    // Subtle right-triangle ΔX / ΔY legs for diagonal measurements
+    if (Math.abs(dx) >= 1 && Math.abs(dy) >= 1) {
+      const cornerX = b.x;
+      const cornerY = a.y;
+      el('line', {
+        x1: a.x, y1: a.y, x2: cornerX, y2: cornerY,
+        stroke: 'rgba(94, 234, 212, 0.55)', 'stroke-width': 0.45,
+        'stroke-dasharray': '2 1.6', 'pointer-events': 'none',
+      }, layerRuler);
+      el('line', {
+        x1: cornerX, y1: cornerY, x2: b.x, y2: b.y,
+        stroke: 'rgba(94, 234, 212, 0.55)', 'stroke-width': 0.45,
+        'stroke-dasharray': '2 1.6', 'pointer-events': 'none',
+      }, layerRuler);
+
+      const drawSubPill = (px, py, label) => {
+        const pw = Math.max(15, label.length * 2.15 + 4);
+        el('rect', {
+          x: px - pw / 2, y: py - 2.6, width: pw, height: 5.2, rx: 2.6,
+          fill: 'rgba(15, 23, 42, 0.88)', stroke: 'rgba(94, 234, 212, 0.45)', 'stroke-width': 0.35,
+          'pointer-events': 'none',
+        }, layerRuler);
+        const t = el('text', {
+          x: px, y: py + 0.25,
+          'text-anchor': 'middle', 'dominant-baseline': 'middle',
+          'font-size': 2.7, 'font-weight': '600', 'font-family': 'var(--font-mono)',
+          fill: '#99f6e4', 'pointer-events': 'none',
+        }, layerRuler);
+        t.textContent = label;
+      };
+      drawSubPill((a.x + cornerX) / 2, cornerY + (dy >= 0 ? -4.2 : 4.2), `ΔX ${formatDim(Math.abs(dx))}`);
+      drawSubPill(cornerX + (dx >= 0 ? 10 : -10), (cornerY + b.y) / 2, `ΔY ${formatDim(Math.abs(dy))}`);
+    }
+
+    // Crisp outer halo + main measurement line
+    el('line', {
+      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+      stroke: 'rgba(15, 23, 42, 0.72)', 'stroke-width': 1.7,
+      'stroke-linecap': 'round', 'pointer-events': 'none',
+    }, layerRuler);
+    el('line', {
+      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+      stroke: '#2dd4bf', 'stroke-width': 0.85,
+      'stroke-linecap': 'round', 'pointer-events': 'none',
+    }, layerRuler);
+
+    // Perpendicular architectural tick marks at endpoints
+    if (dist > 1) {
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      const tick = 3.2;
+      el('line', {
+        x1: a.x - nx * tick, y1: a.y - ny * tick, x2: a.x + nx * tick, y2: a.y + ny * tick,
+        stroke: '#5eead4', 'stroke-width': 0.65, 'pointer-events': 'none',
+      }, layerRuler);
+      el('line', {
+        x1: b.x - nx * tick, y1: b.y - ny * tick, x2: b.x + nx * tick, y2: b.y + ny * tick,
+        stroke: '#5eead4', 'stroke-width': 0.65, 'pointer-events': 'none',
+      }, layerRuler);
+    }
+
+    // Primary straight-line distance pill
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const label = formatDim(dist);
+    const pw = Math.max(19, label.length * 2.5 + 6);
+    el('rect', {
+      x: mx - pw / 2, y: my - 3.9, width: pw, height: 7.8, rx: 3.9,
+      fill: '#0f172a', stroke: '#2dd4bf', 'stroke-width': 0.6,
+      'pointer-events': 'none',
+    }, layerRuler);
+    const txt = el('text', {
+      x: mx, y: my + 0.3,
+      'text-anchor': 'middle', 'dominant-baseline': 'middle',
+      'font-size': 3.6, 'font-weight': '700', 'font-family': 'var(--font-mono)',
+      fill: '#f0fdfa', 'pointer-events': 'none',
+    }, layerRuler);
+    txt.textContent = label;
+
+    drawEnd(a, 'a');
+    drawEnd(b, 'b');
+  }
+
   function renderCanvas() {
     const issues = computeIssues();
     const tri = computeWorkTriangle();
@@ -1308,6 +1557,7 @@
     renderGuides();
     renderDimensions();
     renderSelectionOverlay();
+    renderRuler();
     renderAlerts(issues);
     return { issues, tri };
   }
@@ -1761,6 +2011,7 @@
         <h2 class="insp-title">Shortcuts</h2>
         <dl class="shortcut-list">
           <dt><kbd>R</kbd></dt><dd>Rotate selected 90°</dd>
+          <dt><kbd>M</kbd></dt><dd>Toggle ruler tool</dd>
           <dt><kbd>Arrows</kbd></dt><dd>Nudge 1" (Shift = 6")</dd>
           <dt><kbd>⌘/Ctrl D</kbd></dt><dd>Duplicate selected</dd>
           <dt><kbd>Del</kbd></dt><dd>Delete selected</dd>
@@ -1937,6 +2188,8 @@
         pushHistory();
       }
       dragState = null;
+      ruler.dragging = null;
+      ruler.downPos = null;
       activeGuides = [];
       renderGuides();
       svg.classList.remove('is-panning');
@@ -1954,6 +2207,36 @@
     }
 
     const target = e.target;
+
+    // Ruler tool intercepts primary clicks/taps before selection/dragging
+    if (ruler.active && !spaceHeld && e.button === 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      const rp = screenToRoom(e.clientX, e.clientY);
+      const endHit = target.getAttribute && target.getAttribute('data-ruler-end');
+      if (ruler.pinned && (endHit === 'a' || endHit === 'b')) {
+        ruler.dragging = endHit;
+        ruler.downPos = { x: e.clientX, y: e.clientY };
+        try { svg.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        return;
+      }
+      if (!ruler.a || ruler.pinned) {
+        ruler.a = snapRulerPoint(rp.x, rp.y);
+        ruler.b = { ...ruler.a };
+        ruler.pinned = false;
+        ruler.dragging = 'new';
+        ruler.downPos = { x: e.clientX, y: e.clientY };
+      } else {
+        // Click-click placement: second click pins Point B
+        ruler.b = snapRulerPoint(rp.x, rp.y, ruler.a, e.shiftKey);
+        ruler.pinned = true;
+        ruler.dragging = null;
+        ruler.downPos = null;
+      }
+      renderCanvas();
+      try { svg.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      return;
+    }
     const resizeMode = target.getAttribute && target.getAttribute('data-resize');
     const itemNode = target.closest && target.closest('.kitchen-item');
     const opNode = target.closest && target.closest('.wall-opening');
@@ -2068,6 +2351,19 @@
     const rp = screenToRoom(e.clientX, e.clientY);
     cursorCoords.textContent = `X: ${formatDim(rp.x)}   Y: ${formatDim(rp.y)}`;
 
+    // Live ruler preview / endpoint dragging
+    if (ruler.active && ruler.a && !ruler.pinned) {
+      ruler.b = snapRulerPoint(rp.x, rp.y, ruler.a, e.shiftKey);
+      renderCanvas();
+      return;
+    }
+    if (ruler.active && (ruler.dragging === 'a' || ruler.dragging === 'b')) {
+      const anchor = ruler.dragging === 'a' ? ruler.b : ruler.a;
+      ruler[ruler.dragging] = snapRulerPoint(rp.x, rp.y, anchor, e.shiftKey);
+      renderCanvas();
+      return;
+    }
+
     if (!dragState) return;
     if (dragState.kind === 'pan') {
       state.view.x = dragState.origVX + (e.clientX - dragState.startX);
@@ -2143,6 +2439,23 @@
   const endSvgPointer = (e) => {
     activePointers.delete(e.pointerId);
     if (activePointers.size < 2) pinchState = null;
+    if (ruler.active && ruler.dragging) {
+      const movedPx = ruler.downPos ? Math.hypot(e.clientX - ruler.downPos.x, e.clientY - ruler.downPos.y) : 0;
+      if (ruler.dragging === 'new') {
+        if (movedPx >= 6) {
+          // Completed click-and-drag measurement
+          ruler.pinned = true;
+        } else {
+          // Simple click at Point A: keep live rubber-band waiting for Point B click
+          ruler.b = null;
+        }
+      }
+      ruler.dragging = null;
+      ruler.downPos = null;
+      renderCanvas();
+      try { svg.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      return;
+    }
     if (!dragState) return;
     svg.classList.remove('is-panning');
     if (dragState.changed) {
@@ -2186,14 +2499,20 @@
     }
     if (typing) return;
 
-    if (e.key === 'r' || e.key === 'R') {
+    if (e.key === 'm' || e.key === 'M') {
+      if (state.mode === '2d') setRulerActive(!ruler.active);
+    } else if (e.key === 'r' || e.key === 'R') {
       rotateSelected(e.shiftKey ? -90 : 90);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       deleteSelected();
     } else if (e.key === 'Escape') {
-      state.selectedId = null;
-      state.selectedKind = null;
-      renderAll();
+      if (ruler.active) {
+        setRulerActive(false);
+      } else {
+        state.selectedId = null;
+        state.selectedKind = null;
+        renderAll();
+      }
     } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       const sel = getSelected();
       if (!sel || state.selectedKind !== 'item') return;
@@ -2251,6 +2570,9 @@
   bindToggle('btn-toggle-clearance', 'clearance');
   bindToggle('btn-toggle-triangle', 'triangle');
   bindToggle('btn-toggle-wall-cabs', 'wallCabs');
+  if (btnToolRuler) {
+    btnToolRuler.addEventListener('click', () => setRulerActive(!ruler.active));
+  }
 
   btnUndo.addEventListener('click', undo);
   btnRedo.addEventListener('click', redo);
@@ -2717,6 +3039,7 @@
     themeContent.hidden = !is3d;
     if (mobileTabInspLabel) mobileTabInspLabel.textContent = is3d ? 'Theme' : 'Edit';
     if (is3d) {
+      if (ruler.active) setRulerActive(false);
       renderThemePanel();
       requestAnimationFrame(() => sync3D());
     } else {
