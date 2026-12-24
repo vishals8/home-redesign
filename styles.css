@@ -1798,3 +1798,61 @@ dialog.modal .modal-body {
   background: rgba(45, 212, 191, 0.18);
   color: #ffffff;
 }
+
+/* Multi-Select Tool */
+.tool-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-tool {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.btn-tool:hover:not(.is-active) {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.btn-tool.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.kitchen-svg.is-selecting {
+  cursor: crosshair;
+}
+
+.alert-pill.is-select {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.55);
+  background: var(--bg-hud);
+}
+
+.multi-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.multi-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border);
+  color: var(--ink-muted);
+}

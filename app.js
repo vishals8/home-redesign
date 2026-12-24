@@ -206,7 +206,8 @@
       wallCabs: true,
     },
     selectedId: null,
-    selectedKind: null, // 'item' | 'opening'
+    selectedKind: null, // 'item' | 'opening' | 'multi'
+    selectedIds: [],    // item IDs when multi-selecting
     activeCategory: 'all',
     searchQuery: '',
     mode: '2d', // '2d' | '3d'
@@ -238,6 +239,13 @@
   const layerSelection = document.getElementById('layer-selection');
   const layerRuler = document.getElementById('layer-ruler');
   const btnToolRuler = document.getElementById('btn-tool-ruler');
+  const btnToolSelect = document.getElementById('btn-tool-select');
+
+  // Multi-select tool state (ephemeral)
+  const selector = {
+    active: false,
+    marquee: null, // { x1, y1, x2, y2 }
+  };
 
   // Ruler measurement tool state (ephemeral, never persisted)
   const ruler = {
@@ -398,6 +406,74 @@
     if (!state.selectedId) return null;
     if (state.selectedKind === 'opening') return state.openings.find((o) => o.id === state.selectedId) || null;
     return state.items.find((i) => i.id === state.selectedId) || null;
+  }
+
+  function getSelectedItems() {
+    if (state.selectedKind === 'multi') {
+      const idSet = new Set(state.selectedIds);
+      return state.items.filter((i) => idSet.has(i.id));
+    }
+    if (state.selectedKind === 'item' && state.selectedId) {
+      const it = state.items.find((i) => i.id === state.selectedId);
+      return it ? [it] : [];
+    }
+    return [];
+  }
+
+  function isItemSelected(id) {
+    if (state.selectedKind === 'multi') return state.selectedIds.includes(id);
+    return state.selectedKind === 'item' && state.selectedId === id;
+  }
+
+  function clearSelection() {
+    state.selectedId = null;
+    state.selectedKind = null;
+    state.selectedIds = [];
+  }
+
+  function setSingleSelection(kind, id) {
+    state.selectedKind = kind;
+    state.selectedId = id;
+    state.selectedIds = kind === 'item' ? [id] : [];
+  }
+
+  function setMultiSelection(ids) {
+    const unique = Array.from(new Set(ids)).filter((id) => state.items.some((i) => i.id === id));
+    if (unique.length === 0) clearSelection();
+    else if (unique.length === 1) setSingleSelection('item', unique[0]);
+    else {
+      state.selectedKind = 'multi';
+      state.selectedId = null;
+      state.selectedIds = unique;
+    }
+  }
+
+  function getGroupBounds(items) {
+    if (!items.length) return null;
+    let x = Infinity;
+    let y = Infinity;
+    let x2 = -Infinity;
+    let y2 = -Infinity;
+    for (const it of items) {
+      const b = itemBox(it);
+      if (b.x < x) x = b.x;
+      if (b.y < y) y = b.y;
+      if (b.x2 > x2) x2 = b.x2;
+      if (b.y2 > y2) y2 = b.y2;
+    }
+    return { x, y, x2, y2, w: x2 - x, d: y2 - y, cx: (x + x2) / 2, cy: (y + y2) / 2 };
+  }
+
+  function setSelectToolActive(on) {
+    selector.active = !!on;
+    if (selector.active && ruler.active) setRulerActive(false);
+    if (btnToolSelect) {
+      btnToolSelect.classList.toggle('is-active', selector.active);
+      btnToolSelect.setAttribute('aria-pressed', String(selector.active));
+    }
+    svg.classList.toggle('is-selecting', selector.active);
+    if (!selector.active) selector.marquee = null;
+    renderAll();
   }
 
   // ---- Geometry & Collision Checks ----
@@ -1064,7 +1140,7 @@
       }, targetLayer);
 
       const flags = {
-        selected: state.selectedKind === 'item' && state.selectedId === item.id,
+        selected: isItemSelected(item.id),
         colliding: issues.collidingIds.has(item.id),
         outOfBounds: issues.outOfBoundsIds.has(item.id),
       };
@@ -1250,36 +1326,90 @@
 
   function renderSelectionOverlay() {
     layerSelection.innerHTML = '';
-    if (state.selectedKind !== 'item' || !state.selectedId) return;
-    const item = getSelected();
-    if (!item) return;
 
-    const g = el('g', { transform: `translate(${item.cx}, ${item.cy}) rotate(${item.rot})` }, layerSelection);
-    el('rect', {
-      x: -item.w / 2 - 0.8, y: -item.d / 2 - 0.8,
-      width: item.w + 1.6, height: item.d + 1.6,
-      fill: 'none', stroke: '#b45309', 'stroke-width': 0.8,
-      'stroke-dasharray': '2.4 1.2', 'pointer-events': 'none',
-    }, g);
-
-    if (item.resizable) {
-      const hs = isCoarsePointer ? 5.6 : 3.2;
-      const handles = [
-        { hx: item.w / 2, hy: 0, mode: 'e', cls: 'resize-handle-ew' },
-        { hx: -item.w / 2, hy: 0, mode: 'w', cls: 'resize-handle-ew' },
-        { hx: 0, hy: item.d / 2, mode: 's', cls: 'resize-handle-ns' },
-        { hx: 0, hy: -item.d / 2, mode: 'n', cls: 'resize-handle-ns' },
-        { hx: item.w / 2, hy: item.d / 2, mode: 'se', cls: 'resize-handle' },
-      ];
-      for (const h of handles) {
+    // Multi-selection outlines + combined bounding box
+    if (state.selectedKind === 'multi') {
+      const group = getSelectedItems();
+      if (group.length >= 2) {
+        for (const item of group) {
+          const g = el('g', { transform: `translate(${item.cx}, ${item.cy}) rotate(${item.rot})` }, layerSelection);
+          el('rect', {
+            x: -item.w / 2 - 0.7, y: -item.d / 2 - 0.7,
+            width: item.w + 1.4, height: item.d + 1.4,
+            fill: 'rgba(217, 119, 6, 0.12)', stroke: '#f59e0b', 'stroke-width': 0.75,
+            'pointer-events': 'none',
+          }, g);
+        }
+        const gb = getGroupBounds(group);
         el('rect', {
-          x: h.hx - hs / 2, y: h.hy - hs / 2, width: hs, height: hs,
-          rx: 0.7, fill: '#fff', stroke: '#b45309', 'stroke-width': 0.7,
-          class: h.cls,
-          'data-resize': h.mode,
-          'data-id': item.id,
-        }, g);
+          x: gb.x - 1.5, y: gb.y - 1.5,
+          width: gb.w + 3, height: gb.d + 3,
+          fill: 'none', stroke: '#fbbf24', 'stroke-width': 0.85,
+          'stroke-dasharray': '3 1.8', 'pointer-events': 'none',
+        }, layerSelection);
+        const tag = `${group.length} items · ${formatDim(gb.w)} × ${formatDim(gb.d)}`;
+        const pw = Math.max(26, tag.length * 2.1 + 6);
+        el('rect', {
+          x: gb.cx - pw / 2, y: gb.y - 8.5, width: pw, height: 6, rx: 3,
+          fill: '#181c22', stroke: '#fbbf24', 'stroke-width': 0.45,
+          'pointer-events': 'none',
+        }, layerSelection);
+        const t = el('text', {
+          x: gb.cx, y: gb.y - 5.3,
+          'text-anchor': 'middle', 'dominant-baseline': 'middle',
+          'font-size': 2.8, 'font-weight': '700', 'font-family': 'var(--font-mono)',
+          fill: '#fde68a', 'pointer-events': 'none',
+        }, layerSelection);
+        t.textContent = tag;
       }
+    } else if (state.selectedKind === 'item' && state.selectedId) {
+      const item = getSelected();
+      if (item) {
+        const g = el('g', { transform: `translate(${item.cx}, ${item.cy}) rotate(${item.rot})` }, layerSelection);
+        el('rect', {
+          x: -item.w / 2 - 0.8, y: -item.d / 2 - 0.8,
+          width: item.w + 1.6, height: item.d + 1.6,
+          fill: 'none', stroke: '#b45309', 'stroke-width': 0.8,
+          'stroke-dasharray': '2.4 1.2', 'pointer-events': 'none',
+        }, g);
+
+        if (item.resizable) {
+          const hs = isCoarsePointer ? 5.6 : 3.2;
+          const handles = [
+            { hx: item.w / 2, hy: 0, mode: 'e', cls: 'resize-handle-ew' },
+            { hx: -item.w / 2, hy: 0, mode: 'w', cls: 'resize-handle-ew' },
+            { hx: 0, hy: item.d / 2, mode: 's', cls: 'resize-handle-ns' },
+            { hx: 0, hy: -item.d / 2, mode: 'n', cls: 'resize-handle-ns' },
+            { hx: item.w / 2, hy: item.d / 2, mode: 'se', cls: 'resize-handle' },
+          ];
+          for (const h of handles) {
+            el('rect', {
+              x: h.hx - hs / 2, y: h.hy - hs / 2, width: hs, height: hs,
+              rx: 0.7, fill: '#fff', stroke: '#b45309', 'stroke-width': 0.7,
+              class: h.cls,
+              'data-resize': h.mode,
+              'data-id': item.id,
+            }, g);
+          }
+        }
+      }
+    }
+
+    // Active drag-marquee selection rectangle
+    if (selector.marquee) {
+      const m = selector.marquee;
+      const mx = Math.min(m.x1, m.x2);
+      const my = Math.min(m.y1, m.y2);
+      const mw = Math.abs(m.x2 - m.x1);
+      const mh = Math.abs(m.y2 - m.y1);
+      el('rect', {
+        x: mx, y: my, width: mw, height: mh,
+        fill: 'rgba(217, 119, 6, 0.14)',
+        stroke: '#fbbf24',
+        'stroke-width': 0.7,
+        'stroke-dasharray': '2.4 1.6',
+        'pointer-events': 'none',
+      }, layerSelection);
     }
   }
 
@@ -1319,6 +1449,28 @@
       canvasAlerts.appendChild(d);
       return;
     }
+    if (selector.active) {
+      const d = document.createElement('div');
+      d.className = 'alert-pill is-select';
+      const count = getSelectedItems().length;
+      const span = document.createElement('span');
+      span.textContent = count > 1
+        ? `${count} items selected — drag any to move together (Shift adds)`
+        : 'Select — drag a box or Shift+click items (S / Esc to exit)';
+      d.appendChild(span);
+      if (count > 0) {
+        const clr = document.createElement('button');
+        clr.type = 'button';
+        clr.className = 'ruler-clear-btn';
+        clr.style.color = '#fde68a';
+        clr.style.borderColor = 'rgba(251, 191, 36, 0.45)';
+        clr.textContent = 'Clear';
+        clr.addEventListener('click', () => { clearSelection(); renderAll(); });
+        d.appendChild(clr);
+      }
+      canvasAlerts.appendChild(d);
+      return;
+    }
     if (issues.ruleWarnings && issues.ruleWarnings.length > 0) {
       const d = document.createElement('div');
       d.className = 'alert-pill is-warn';
@@ -1346,6 +1498,7 @@
   // ---- Ruler / Tape Measure Tool ----
   function setRulerActive(on) {
     ruler.active = !!on;
+    if (ruler.active && selector.active) setSelectToolActive(false);
     if (btnToolRuler) {
       btnToolRuler.classList.toggle('is-active', ruler.active);
       btnToolRuler.setAttribute('aria-pressed', String(ruler.active));
@@ -1810,7 +1963,32 @@
     const sel = getSelected();
     const parts = [];
 
-    if (sel && state.selectedKind === 'item') {
+    if (state.selectedKind === 'multi') {
+      const group = getSelectedItems();
+      const gb = getGroupBounds(group);
+      parts.push(`
+        <section class="insp-section">
+          <div class="insp-item-header">
+            <h2 class="insp-item-name">${group.length} Items Selected</h2>
+            <span class="insp-badge is-fixture">Group</span>
+          </div>
+          <p class="field-help">Combined size: <b>${formatDim(gb.w)} × ${formatDim(gb.d)}</b>. Drag any selected item or use arrow keys to move together.</p>
+          <div class="multi-chip-list">
+            ${group.slice(0, 12).map((it) => `<span class="multi-chip">${escapeHtml(it.name)}</span>`).join('')}
+            ${group.length > 12 ? `<span class="multi-chip">+${group.length - 12} more</span>` : ''}
+          </div>
+          <div class="action-row">
+            <button type="button" class="btn btn-subtle btn-xs" id="insp-rot-l" title="Rotate group 90° left">↺ 90°</button>
+            <button type="button" class="btn btn-subtle btn-xs" id="insp-rot-r" title="Rotate group 90° right (R)">↻ 90°</button>
+            <button type="button" class="btn btn-subtle btn-xs" id="insp-dup" title="Duplicate group (Cmd/Ctrl+D)">Duplicate</button>
+          </div>
+          <div class="action-row-2">
+            <button type="button" class="btn btn-subtle btn-xs" id="insp-clear-sel">Clear Selection</button>
+            <button type="button" class="btn btn-danger btn-xs" id="insp-del">Delete All</button>
+          </div>
+        </section>
+      `);
+    } else if (sel && state.selectedKind === 'item') {
       const b = itemBox(sel);
       const badgeClass = sel.layer === 'wall' ? ' is-wall' : (sel.layer === 'fixture' || sel.layer === 'counter') ? ' is-fixture' : '';
       const layerLabel = sel.layer === 'wall' ? 'Upper' : sel.layer === 'fixture' ? 'Fixture' : sel.layer === 'counter' ? 'Counter' : 'Base';
@@ -2012,6 +2190,7 @@
         <dl class="shortcut-list">
           <dt><kbd>R</kbd></dt><dd>Rotate selected 90°</dd>
           <dt><kbd>M</kbd></dt><dd>Toggle ruler tool</dd>
+          <dt><kbd>S</kbd></dt><dd>Toggle multi-select tool</dd>
           <dt><kbd>Arrows</kbd></dt><dd>Nudge 1" (Shift = 6")</dd>
           <dt><kbd>⌘/Ctrl D</kbd></dt><dd>Duplicate selected</dd>
           <dt><kbd>Del</kbd></dt><dd>Delete selected</dd>
@@ -2025,6 +2204,19 @@
   }
 
   function bindInspectorEvents(sel) {
+    if (state.selectedKind === 'multi') {
+      const rL = document.getElementById('insp-rot-l');
+      const rR = document.getElementById('insp-rot-r');
+      const dup = document.getElementById('insp-dup');
+      const del = document.getElementById('insp-del');
+      const clr = document.getElementById('insp-clear-sel');
+      if (rL) rL.addEventListener('click', () => rotateSelected(-90));
+      if (rR) rR.addEventListener('click', () => rotateSelected(90));
+      if (dup) dup.addEventListener('click', duplicateSelected);
+      if (del) del.addEventListener('click', deleteSelected);
+      if (clr) clr.addEventListener('click', () => { clearSelection(); renderAll(); });
+      return;
+    }
     if (!sel) return;
     const delBtn = document.getElementById('insp-del');
     if (delBtn) delBtn.addEventListener('click', deleteSelected);
@@ -2112,8 +2304,26 @@
     });
   }
 
-  // ---- Selection Actions ----
+  // ---- Selection Actions (Single & Multi-Item Group) ----
   function rotateSelected(delta = 90) {
+    if (state.selectedKind === 'multi') {
+      const group = getSelectedItems();
+      if (!group.length) return;
+      const gb = getGroupBounds(group);
+      const rad = (delta * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      for (const it of group) {
+        const dx = it.cx - gb.cx;
+        const dy = it.cy - gb.cy;
+        it.cx = gb.cx + dx * cos - dy * sin;
+        it.cy = gb.cy + dx * sin + dy * cos;
+        it.rot = ((it.rot + delta) % 360 + 360) % 360;
+      }
+      pushHistory();
+      renderAll();
+      return;
+    }
     const sel = getSelected();
     if (!sel || state.selectedKind !== 'item') return;
     sel.rot = ((sel.rot + delta) % 360 + 360) % 360;
@@ -2125,25 +2335,45 @@
   }
 
   function deleteSelected() {
+    if (state.selectedKind === 'multi') {
+      const idSet = new Set(state.selectedIds);
+      state.items = state.items.filter((i) => !idSet.has(i.id));
+      clearSelection();
+      pushHistory();
+      renderAll();
+      return;
+    }
     if (!state.selectedId) return;
     if (state.selectedKind === 'opening') {
       state.openings = state.openings.filter((o) => o.id !== state.selectedId);
     } else {
       state.items = state.items.filter((i) => i.id !== state.selectedId);
     }
-    state.selectedId = null;
-    state.selectedKind = null;
+    clearSelection();
     pushHistory();
     renderAll();
   }
 
   function duplicateSelected() {
+    if (state.selectedKind === 'multi') {
+      const group = getSelectedItems();
+      if (!group.length) return;
+      const newIds = [];
+      for (const it of group) {
+        const copy = { ...it, id: uid('it'), cx: it.cx + 12, cy: it.cy + 12 };
+        state.items.push(copy);
+        newIds.push(copy.id);
+      }
+      setMultiSelection(newIds);
+      pushHistory();
+      renderAll();
+      return;
+    }
     const sel = getSelected();
     if (!sel || state.selectedKind !== 'item') return;
     const copy = { ...sel, id: uid('it'), cx: sel.cx + 12, cy: sel.cy + 12 };
     state.items.push(copy);
-    state.selectedId = copy.id;
-    state.selectedKind = 'item';
+    setSingleSelection('item', copy.id);
     pushHistory();
     renderAll();
   }
@@ -2190,6 +2420,7 @@
       dragState = null;
       ruler.dragging = null;
       ruler.downPos = null;
+      selector.marquee = null;
       activeGuides = [];
       renderGuides();
       svg.classList.remove('is-panning');
@@ -2291,13 +2522,38 @@
       return;
     }
 
-    // Item drag
+    // Item click / drag (supports Shift+Click toggle & multi-item group move!)
     if (itemNode) {
       const id = itemNode.getAttribute('data-id');
       const item = state.items.find((i) => i.id === id);
       if (!item) return;
-      state.selectedId = id;
-      state.selectedKind = 'item';
+
+      if (e.shiftKey) {
+        const curIds = getSelectedItems().map((i) => i.id);
+        const nextIds = curIds.includes(id) ? curIds.filter((x) => x !== id) : [...curIds, id];
+        setMultiSelection(nextIds);
+        renderAll();
+        return;
+      }
+
+      if (state.selectedKind === 'multi' && state.selectedIds.includes(id)) {
+        const group = getSelectedItems();
+        const rp = screenToRoom(e.clientX, e.clientY);
+        dragState = {
+          kind: 'group',
+          items: group,
+          startRoomX: rp.x,
+          startRoomY: rp.y,
+          origins: group.map((it) => ({ item: it, cx: it.cx, cy: it.cy })),
+          origBounds: getGroupBounds(group),
+          changed: false,
+        };
+        renderAll();
+        svg.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      setSingleSelection('item', id);
       const rp = screenToRoom(e.clientX, e.clientY);
       dragState = {
         kind: 'item',
@@ -2311,9 +2567,20 @@
       return;
     }
 
+    // Empty canvas drag: draw marquee selection box when Select tool is active (or Shift held), otherwise pan
+    if (selector.active || e.shiftKey) {
+      const rp = screenToRoom(e.clientX, e.clientY);
+      const baseIds = e.shiftKey ? getSelectedItems().map((i) => i.id) : [];
+      if (!e.shiftKey) clearSelection();
+      selector.marquee = { x1: rp.x, y1: rp.y, x2: rp.x, y2: rp.y };
+      dragState = { kind: 'marquee', baseIds, changed: false };
+      renderAll();
+      svg.setPointerCapture(e.pointerId);
+      return;
+    }
+
     // Empty canvas click: deselect and allow panning
-    state.selectedId = null;
-    state.selectedKind = null;
+    clearSelection();
     renderAll();
     dragState = {
       kind: 'pan',
@@ -2369,6 +2636,69 @@
       state.view.x = dragState.origVX + (e.clientX - dragState.startX);
       state.view.y = dragState.origVY + (e.clientY - dragState.startY);
       applyViewTransform();
+      return;
+    }
+
+    if (dragState.kind === 'marquee' && selector.marquee) {
+      selector.marquee.x2 = rp.x;
+      selector.marquee.y2 = rp.y;
+      const mb = {
+        x: Math.min(selector.marquee.x1, selector.marquee.x2),
+        y: Math.min(selector.marquee.y1, selector.marquee.y2),
+        x2: Math.max(selector.marquee.x1, selector.marquee.x2),
+        y2: Math.max(selector.marquee.y1, selector.marquee.y2),
+      };
+      const hits = state.items
+        .filter((it) => !(it.layer === 'wall' && !state.overlays.wallCabs))
+        .filter((it) => rectsOverlap(mb, itemBox(it), 0))
+        .map((it) => it.id);
+      setMultiSelection([...dragState.baseIds, ...hits]);
+      renderCanvas();
+      return;
+    }
+
+    if (dragState.kind === 'group') {
+      const rawDx = snapValue(rp.x - dragState.startRoomX);
+      const rawDy = snapValue(rp.y - dragState.startRoomY);
+      const gb = dragState.origBounds;
+      let dx = rawDx;
+      let dy = rawDy;
+      const guides = [];
+      const groupSet = new Set(dragState.items.map((i) => i.id));
+      const txList = [0, state.room.w];
+      const tyList = [0, state.room.d];
+      for (const other of state.items) {
+        if (groupSet.has(other.id)) continue;
+        const b = itemBox(other);
+        txList.push(b.x, b.x2);
+        tyList.push(b.y, b.y2);
+      }
+      let bestDx = SNAP_MAGNET_THRESHOLD;
+      let snapX = null;
+      for (const tx of txList) {
+        const dL = Math.abs(gb.x + dx - tx);
+        if (dL < bestDx) { bestDx = dL; dx = tx - gb.x; snapX = tx; }
+        const dR = Math.abs(gb.x2 + dx - tx);
+        if (dR < bestDx) { bestDx = dR; dx = tx - gb.x2; snapX = tx; }
+      }
+      if (snapX !== null) guides.push({ axis: 'x', pos: snapX });
+      let bestDy = SNAP_MAGNET_THRESHOLD;
+      let snapY = null;
+      for (const ty of tyList) {
+        const dT = Math.abs(gb.y + dy - ty);
+        if (dT < bestDy) { bestDy = dT; dy = ty - gb.y; snapY = ty; }
+        const dB = Math.abs(gb.y2 + dy - ty);
+        if (dB < bestDy) { bestDy = dB; dy = ty - gb.y2; snapY = ty; }
+      }
+      if (snapY !== null) guides.push({ axis: 'y', pos: snapY });
+
+      if (dx !== 0 || dy !== 0) dragState.changed = true;
+      for (const o of dragState.origins) {
+        o.item.cx = o.cx + dx;
+        o.item.cy = o.cy + dy;
+      }
+      activeGuides = guides;
+      renderCanvas();
       return;
     }
 
@@ -2456,6 +2786,13 @@
       try { svg.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
       return;
     }
+    if (dragState && dragState.kind === 'marquee') {
+      selector.marquee = null;
+      dragState = null;
+      renderAll();
+      try { svg.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      return;
+    }
     if (!dragState) return;
     svg.classList.remove('is-panning');
     if (dragState.changed) {
@@ -2501,6 +2838,8 @@
 
     if (e.key === 'm' || e.key === 'M') {
       if (state.mode === '2d') setRulerActive(!ruler.active);
+    } else if (e.key === 's' || e.key === 'S') {
+      if (state.mode === '2d') setSelectToolActive(!selector.active);
     } else if (e.key === 'r' || e.key === 'R') {
       rotateSelected(e.shiftKey ? -90 : 90);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
@@ -2508,20 +2847,23 @@
     } else if (e.key === 'Escape') {
       if (ruler.active) {
         setRulerActive(false);
+      } else if (selector.active) {
+        setSelectToolActive(false);
       } else {
-        state.selectedId = null;
-        state.selectedKind = null;
+        clearSelection();
         renderAll();
       }
     } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-      const sel = getSelected();
-      if (!sel || state.selectedKind !== 'item') return;
+      const group = getSelectedItems();
+      if (!group.length) return;
       e.preventDefault();
       const step = e.shiftKey ? 6 : 1;
-      if (e.key === 'ArrowLeft') sel.cx -= step;
-      if (e.key === 'ArrowRight') sel.cx += step;
-      if (e.key === 'ArrowUp') sel.cy -= step;
-      if (e.key === 'ArrowDown') sel.cy += step;
+      for (const it of group) {
+        if (e.key === 'ArrowLeft') it.cx -= step;
+        if (e.key === 'ArrowRight') it.cx += step;
+        if (e.key === 'ArrowUp') it.cy -= step;
+        if (e.key === 'ArrowDown') it.cy += step;
+      }
       pushHistory();
       renderAll();
     }
@@ -2570,6 +2912,9 @@
   bindToggle('btn-toggle-clearance', 'clearance');
   bindToggle('btn-toggle-triangle', 'triangle');
   bindToggle('btn-toggle-wall-cabs', 'wallCabs');
+  if (btnToolSelect) {
+    btnToolSelect.addEventListener('click', () => setSelectToolActive(!selector.active));
+  }
   if (btnToolRuler) {
     btnToolRuler.addEventListener('click', () => setRulerActive(!ruler.active));
   }
@@ -3040,6 +3385,7 @@
     if (mobileTabInspLabel) mobileTabInspLabel.textContent = is3d ? 'Theme' : 'Edit';
     if (is3d) {
       if (ruler.active) setRulerActive(false);
+      if (selector.active) setSelectToolActive(false);
       renderThemePanel();
       requestAnimationFrame(() => sync3D());
     } else {
