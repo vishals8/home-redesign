@@ -120,16 +120,51 @@
     item.endChairs = clamp(parseInt(item.endChairs ?? 0, 10) || 0, 0, maxEnds);
   }
 
-  function findSpec(type) {
-    return window.KITCHEN_CATALOG.find((c) => c.type === type) || window.KITCHEN_CATALOG[0];
+  function getCatalogForType(roomType = state.roomType) {
+    return roomType === 'bathroom' ? (window.BATHROOM_CATALOG || window.KITCHEN_CATALOG) : window.KITCHEN_CATALOG;
   }
 
-  function makePresetLayout(presetId) {
-    const preset = window.KITCHEN_PRESETS.find((p) => p.id === presetId) || window.KITCHEN_PRESETS[0];
+  function getCategoriesForType(roomType = state.roomType) {
+    return roomType === 'bathroom' ? (window.BATHROOM_CATEGORIES || window.KITCHEN_CATEGORIES) : window.KITCHEN_CATEGORIES;
+  }
+
+  function getPresetsForType(roomType = state.roomType) {
+    return roomType === 'bathroom' ? (window.BATHROOM_PRESETS || window.KITCHEN_PRESETS) : window.KITCHEN_PRESETS;
+  }
+
+  function defaultThemeForType(roomType) {
+    if (!window.Kitchen3D) return {};
+    const list = window.Kitchen3D.getThemePresetsForType
+      ? window.Kitchen3D.getThemePresetsForType(roomType)
+      : window.Kitchen3D.THEME_PRESETS;
+    return { ...list[0] };
+  }
+
+  function defaultHeightsForType(roomType) {
+    if (!window.Kitchen3D) {
+      return roomType === 'bathroom'
+        ? { ceiling: 96, baseCab: 33, counterThick: 1.5, upperBottom: 42, upperHeight: 34, tallHeight: 84 }
+        : { ceiling: 96, baseCab: 34.5, counterThick: 1.5, upperBottom: 54, upperHeight: 36, tallHeight: 90 };
+    }
+    return roomType === 'bathroom' && window.Kitchen3D.DEFAULT_BATH_HEIGHTS
+      ? { ...window.Kitchen3D.DEFAULT_BATH_HEIGHTS }
+      : { ...window.Kitchen3D.DEFAULT_HEIGHTS };
+  }
+
+  function findSpec(type, roomType = state.roomType) {
+    const primary = getCatalogForType(roomType);
+    const other = roomType === 'bathroom' ? window.KITCHEN_CATALOG : (window.BATHROOM_CATALOG || []);
+    return primary.find((c) => c.type === type) || other.find((c) => c.type === type) || primary[0];
+  }
+
+  function makePresetLayout(presetId, roomType = 'kitchen') {
+    const pool = [...window.KITCHEN_PRESETS, ...(window.BATHROOM_PRESETS || [])];
+    const preset = pool.find((p) => p.id === presetId) || getPresetsForType(roomType)[0];
+    const resolvedType = (window.BATHROOM_PRESETS || []).some((p) => p.id === preset.id) ? 'bathroom' : 'kitchen';
     const room = JSON.parse(JSON.stringify(preset.room));
     const openings = JSON.parse(JSON.stringify(preset.openings || []));
     const items = [];
-    const byType = (t) => findSpec(t);
+    const byType = (t) => findSpec(t, resolvedType);
 
     if (presetId === 'l-island') {
       // North wall run (rot 0, back at y=0, front faces south)
@@ -154,11 +189,11 @@
       // Island centered with 36" side walkways & 42" main sink aisle (clear of west door swing)
       items.push(makeItem(byType('island'), 36, 66, 0, { name: 'Kitchen Island', w: 72, d: 39, stools: 3, overhang: 12 }));
     } else if (presetId === 'u-shape') {
-      // North wall
+      // North wall (36 + 12 + 36 + 24 + 36 = 144" flush)
       items.push(makeItem(byType('corner-base'), 0, 0, 0, { w: 36, d: 36 }));
-      items.push(makeItem(byType('base-cabinet'), 36, 0, 0, { w: 18, d: 24, name: 'Base 18"' }));
-      items.push(makeItem(byType('sink-base'), 54, 0, 0, { w: 36, d: 24 }));
-      items.push(makeItem(byType('dishwasher'), 90, 0, 0, { w: 24, d: 24 }));
+      items.push(makeItem(byType('base-cabinet'), 36, 0, 0, { w: 12, d: 24, name: 'Base 12"' }));
+      items.push(makeItem(byType('sink-base'), 48, 0, 0, { w: 36, d: 24 }));
+      items.push(makeItem(byType('dishwasher'), 84, 0, 0, { w: 24, d: 24 }));
       items.push(makeItem(byType('corner-base'), 108, 0, 0, { w: 36, d: 36 }));
       // West wall (rot 270, front faces east)
       items.push(makeItem(byType('drawer-base'), 0, 36, 270, { w: 30, d: 24 }));
@@ -186,14 +221,52 @@
       items.push(makeItem(byType('range-hood'), 60, 88, 180, { w: 30, d: 20 }));
       items.push(makeItem(byType('wall-cabinet'), 6, 96, 180, { w: 30, d: 12 }));
       items.push(makeItem(byType('wall-cabinet'), 90, 96, 180, { w: 30, d: 12 }));
+    } else if (presetId === 'primary-bath') {
+      // 10' x 8' Primary Bath (120 x 96) — zero overlaps, code-compliant clearances
+      items.push(makeItem(byType('shower-walkin'), 0, 0, 0, { name: 'Walk-in Shower 48"×36"', w: 48, d: 36 }));
+      items.push(makeItem(byType('tub-freestanding'), 56, 2, 0, { name: 'Soaking Tub 60"×32"', w: 60, d: 32 }));
+      items.push(makeItem(byType('vanity-double'), 0, 36, 270, { name: 'Double Vanity 60"', w: 60, d: 21 }));
+      items.push(makeItem(byType('mirror'), 0, 42, 270, { name: 'Framed Mirror 48"', w: 48, d: 3 }));
+      items.push(makeItem(byType('toilet'), 42, 68, 180, { name: 'Standard Toilet', w: 18, d: 28 }));
+      items.push(makeItem(byType('towel-bar'), 117, 68, 90, { name: 'Heated Towel Bar 24"', w: 24, d: 3 }));
+    } else if (presetId === 'guest-bath') {
+      // 8' x 5' Full Guest Bath (96 x 60) — 15"+ toilet centerlines
+      items.push(makeItem(byType('tub-alcove'), 66, 0, 90, { name: 'Alcove Tub 60"×30"', w: 60, d: 30 }));
+      items.push(makeItem(byType('toilet'), 42, 0, 0, { name: 'Standard Toilet', w: 18, d: 28 }));
+      items.push(makeItem(byType('vanity-single'), 3, 0, 0, { name: 'Single Vanity 30"', w: 30, d: 21 }));
+      items.push(makeItem(byType('mirror'), 3, 0, 0, { name: 'Framed Mirror 30"', w: 30, d: 3 }));
+    } else if (presetId === 'powder-room') {
+      // 5' x 4'6" Powder Room (60 x 54) — 26" toilet front clearance
+      items.push(makeItem(byType('vanity-single'), 4, 0, 0, { name: 'Single Vanity 24"', w: 24, d: 21 }));
+      items.push(makeItem(byType('mirror'), 4, 0, 0, { name: 'Framed Mirror 24"', w: 24, d: 3 }));
+      items.push(makeItem(byType('toilet'), 36, 0, 0, { name: 'Standard Toilet', w: 18, d: 28 }));
     }
 
-    return { room, openings, items };
+    return { room, openings, items, roomType: resolvedType };
+  }
+
+  function createRoomRecord({ name, roomType = 'kitchen', presetId = null, room, openings, items, theme, heights }) {
+    const layout = (room && items)
+      ? { room, openings: openings || [], items }
+      : makePresetLayout(presetId || (roomType === 'bathroom' ? 'primary-bath' : 'l-island'), roomType);
+    return {
+      id: uid('room'),
+      name: name || (roomType === 'bathroom' ? 'Bathroom' : 'Kitchen'),
+      roomType,
+      room: layout.room,
+      openings: layout.openings,
+      items: layout.items,
+      theme: theme ? { ...theme } : defaultThemeForType(roomType),
+      heights: heights ? { ...heights } : defaultHeightsForType(roomType),
+    };
   }
 
   // ---- Application State ----
   let state = {
-    projectName: 'Kitchen Studio',
+    projectName: 'Home Studio',
+    rooms: [],
+    activeRoomId: null,
+    roomType: 'kitchen',
     room: null,
     openings: [],
     items: [],
@@ -211,11 +284,14 @@
     activeCategory: 'all',
     searchQuery: '',
     mode: '2d', // '2d' | '3d'
-    theme: { ...(window.Kitchen3D ? window.Kitchen3D.THEME_PRESETS[0] : {}) },
-    heights: { ...(window.Kitchen3D ? window.Kitchen3D.DEFAULT_HEIGHTS : { ceiling: 96, baseCab: 34.5, counterThick: 1.5, upperBottom: 54, upperHeight: 36, tallHeight: 90 }) },
+    theme: defaultThemeForType('kitchen'),
+    heights: defaultHeightsForType('kitchen'),
     view: { x: -40, y: -34, scale: 3.4 }, // SVG px per inch
   };
   let kitchen3d = null;
+  let welcomeRoomType = 'kitchen';
+  let addRoomType = 'kitchen';
+  const historyByRoom = new Map(); // roomId -> { stack: [], index: -1 }
 
   let history = [];
   let historyIndex = -1;
@@ -259,16 +335,224 @@
 
   const roomSummaryPill = document.getElementById('room-summary-pill');
   const projectTitleEl = document.getElementById('project-title');
+  const roomTabsList = document.getElementById('room-tabs-list');
+  const btnCamSink = document.getElementById('btn-cam-sink');
+  const btnCamFocal = document.getElementById('btn-cam-focal');
+  const btnToggleWallCabs = document.getElementById('btn-toggle-wall-cabs');
+
+  function getActiveRoomRecord() {
+    return state.rooms.find((r) => r.id === state.activeRoomId) || state.rooms[0] || null;
+  }
+
+  function syncActiveRoomToArray() {
+    const rec = getActiveRoomRecord();
+    if (!rec) return;
+    rec.roomType = state.roomType;
+    rec.room = state.room;
+    rec.openings = state.openings;
+    rec.items = state.items;
+    rec.theme = state.theme;
+    rec.heights = state.heights;
+  }
+
+  function loadActiveRoomFromRecord(rec) {
+    if (!rec) return;
+    state.activeRoomId = rec.id;
+    state.roomType = rec.roomType === 'bathroom' ? 'bathroom' : 'kitchen';
+    state.room = rec.room;
+    state.openings = rec.openings || [];
+    state.items = rec.items || [];
+    state.theme = rec.theme ? { ...rec.theme } : defaultThemeForType(state.roomType);
+    state.heights = rec.heights ? { ...rec.heights } : defaultHeightsForType(state.roomType);
+    if (!historyByRoom.has(rec.id)) {
+      historyByRoom.set(rec.id, { stack: [], index: -1 });
+    }
+    const h = historyByRoom.get(rec.id);
+    history = h.stack;
+    historyIndex = h.index;
+  }
 
   function getProjectSlug() {
     const clean = String(state.projectName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-    return clean && clean !== 'kitchen-studio' ? clean : 'kitchen';
+    return clean && clean !== 'home-studio' && clean !== 'kitchen-studio' ? clean : 'home';
+  }
+
+  function getRoomSlug() {
+    const rec = getActiveRoomRecord();
+    const rSlug = String(rec ? rec.name : state.roomType).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || state.roomType;
+    return state.rooms.length > 1 ? `${getProjectSlug()}-${rSlug}` : getProjectSlug();
   }
 
   function syncProjectTitle() {
-    const name = String(state.projectName || '').trim() || 'Kitchen Studio';
+    const name = String(state.projectName || '').trim() || 'Home Studio';
     if (projectTitleEl) projectTitleEl.textContent = name;
-    document.title = name === 'Kitchen Studio' ? 'Kitchen Studio — Layout Planner' : `${name} — Kitchen Studio`;
+    document.title = name === 'Home Studio' ? 'Home Studio — Layout Planner' : `${name} — Home Studio`;
+  }
+
+  function syncRoomTypeUi() {
+    const isBath = state.roomType === 'bathroom';
+    if (appShell) appShell.dataset.roomType = state.roomType;
+    if (btnToggleWallCabs) {
+      btnToggleWallCabs.textContent = isBath ? 'Mirrors' : 'Uppers';
+      btnToggleWallCabs.title = isBath ? 'Show or hide mirrors, medicine cabinets & wall shelves' : 'Show or hide upper/wall cabinets';
+    }
+    if (btnCamSink) btnCamSink.textContent = isBath ? 'Vanity View' : 'Sink View';
+    if (btnCamFocal) btnCamFocal.textContent = isBath ? 'Shower / Tub' : 'Island View';
+    if (workTriangleBadge) workTriangleBadge.hidden = isBath;
+  }
+
+  function renderRoomTabs() {
+    if (!roomTabsList) return;
+    roomTabsList.innerHTML = '';
+    const canDelete = state.rooms.length > 1;
+    for (const rec of state.rooms) {
+      const wrap = document.createElement('div');
+      const active = rec.id === state.activeRoomId;
+      wrap.className = `room-tab${active ? ' is-active' : ''}${rec.roomType === 'bathroom' ? ' is-bath' : ''}`;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.className = 'room-tab-main';
+      btn.setAttribute('aria-selected', String(active));
+      const badge = document.createElement('span');
+      badge.className = 'room-tab-kind';
+      badge.textContent = rec.roomType === 'bathroom' ? 'Bath' : 'Kit';
+      const label = document.createElement('span');
+      label.textContent = rec.name;
+      btn.append(badge, label);
+      btn.addEventListener('click', () => switchRoom(rec.id));
+      wrap.appendChild(btn);
+
+      if (canDelete) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'room-tab-del';
+        del.textContent = '×';
+        del.title = `Delete ${rec.name}`;
+        del.setAttribute('aria-label', `Delete ${rec.name}`);
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deleteRoom(rec.id);
+        });
+        wrap.appendChild(del);
+      }
+
+      roomTabsList.appendChild(wrap);
+    }
+  }
+
+  // ---- In-App Confirmation / Notice Modal (no native alert/confirm) ----
+  const dialogConfirm = document.getElementById('dialog-confirm');
+  const confirmTitleEl = document.getElementById('dialog-confirm-title');
+  const confirmMsgEl = document.getElementById('dialog-confirm-message');
+  const confirmCancelBtn = document.getElementById('btn-confirm-cancel');
+  const confirmOkBtn = document.getElementById('btn-confirm-ok');
+
+  function showConfirm({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', cancelLabel = 'Cancel', danger = false } = {}) {
+    return new Promise((resolve) => {
+      if (!dialogConfirm || typeof dialogConfirm.showModal !== 'function') {
+        resolve(true);
+        return;
+      }
+      confirmTitleEl.textContent = title;
+      confirmMsgEl.textContent = message;
+      confirmCancelBtn.hidden = false;
+      confirmCancelBtn.textContent = cancelLabel;
+      confirmOkBtn.textContent = confirmLabel;
+      confirmOkBtn.classList.toggle('btn-danger-solid', !!danger);
+      confirmOkBtn.classList.toggle('btn-primary', !danger);
+      dialogConfirm.returnValue = 'cancel';
+      const onClose = () => {
+        dialogConfirm.removeEventListener('close', onClose);
+        resolve(dialogConfirm.returnValue === 'ok');
+      };
+      dialogConfirm.addEventListener('close', onClose);
+      dialogConfirm.showModal();
+    });
+  }
+
+  function showNotice({ title = 'Notice', message = '', okLabel = 'OK' } = {}) {
+    return new Promise((resolve) => {
+      if (!dialogConfirm || typeof dialogConfirm.showModal !== 'function') {
+        resolve();
+        return;
+      }
+      confirmTitleEl.textContent = title;
+      confirmMsgEl.textContent = message;
+      confirmCancelBtn.hidden = true;
+      confirmOkBtn.textContent = okLabel;
+      confirmOkBtn.classList.remove('btn-danger-solid');
+      confirmOkBtn.classList.add('btn-primary');
+      dialogConfirm.returnValue = 'ok';
+      const onClose = () => {
+        dialogConfirm.removeEventListener('close', onClose);
+        resolve();
+      };
+      dialogConfirm.addEventListener('close', onClose);
+      dialogConfirm.showModal();
+    });
+  }
+
+  async function deleteRoom(roomId) {
+    if (state.rooms.length <= 1) return false;
+    const target = state.rooms.find((r) => r.id === roomId);
+    if (!target) return false;
+    const ok = await showConfirm({
+      title: `Delete "${target.name}"?`,
+      message: `All items and openings in "${target.name}" will be permanently removed from this project.`,
+      confirmLabel: 'Delete Room',
+      cancelLabel: 'Keep Room',
+      danger: true,
+    });
+    if (!ok) return false;
+    const wasActive = roomId === state.activeRoomId;
+    state.rooms = state.rooms.filter((r) => r.id !== roomId);
+    historyByRoom.delete(roomId);
+    if (wasActive) {
+      loadActiveRoomFromRecord(state.rooms[0]);
+      if (history.length === 0) pushHistory();
+      syncRoomTypeUi();
+      renderCategoryTabs();
+      renderCatalog();
+      buildPresetsUi();
+      updateHistoryButtons();
+      zoomFit();
+      renderAll();
+    }
+    renderRoomTabs();
+    persist();
+    return true;
+  }
+
+  function switchRoom(roomId) {
+    if (!roomId || roomId === state.activeRoomId) return;
+    syncActiveRoomToArray();
+    const curHist = historyByRoom.get(state.activeRoomId);
+    if (curHist) { curHist.stack = history; curHist.index = historyIndex; }
+
+    const next = state.rooms.find((r) => r.id === roomId);
+    if (!next) return;
+    clearSelection();
+    if (ruler.active) setRulerActive(false);
+    if (selector.active) setSelectToolActive(false);
+    state.activeCategory = 'all';
+    loadActiveRoomFromRecord(next);
+    if (history.length === 0) pushHistory();
+    syncRoomTypeUi();
+    renderRoomTabs();
+    renderCategoryTabs();
+    renderCatalog();
+    buildPresetsUi();
+    updateHistoryButtons();
+    if (state.mode === '3d') {
+      renderThemePanel();
+      sync3D();
+      if (kitchen3d) kitchen3d.setCameraPreset('corner-sw');
+    }
+    zoomFit();
+    renderAll();
+    persist();
   }
   const catalogList = document.getElementById('catalog-list');
   const categoryTabs = document.getElementById('category-tabs');
@@ -317,12 +601,15 @@
   }
 
   function pushHistory() {
+    syncActiveRoomToArray();
     const snap = snapshot();
     if (historyIndex >= 0 && history[historyIndex] === snap) return;
     history = history.slice(0, historyIndex + 1);
     history.push(snap);
     if (history.length > 60) history.shift();
     historyIndex = history.length - 1;
+    const hRec = historyByRoom.get(state.activeRoomId);
+    if (hRec) { hRec.stack = history; hRec.index = historyIndex; }
     updateHistoryButtons();
     persist();
   }
@@ -332,9 +619,9 @@
     state.room = parsed.room;
     state.openings = parsed.openings || [];
     state.items = parsed.items || [];
+    syncActiveRoomToArray();
     if (state.selectedId && !getSelected()) {
-      state.selectedId = null;
-      state.selectedKind = null;
+      clearSelection();
     }
     persist();
     renderAll();
@@ -359,18 +646,65 @@
     btnRedo.disabled = historyIndex >= history.length - 1;
   }
 
+  function normalizeProjectData(saved) {
+    if (!saved) return null;
+    // v3 multi-room format
+    if (Array.isArray(saved.rooms) && saved.rooms.length > 0) {
+      const rooms = saved.rooms.filter((r) => r && r.room && r.room.w && r.room.d).map((r, i) => ({
+        id: r.id || uid('room'),
+        name: r.name || (r.roomType === 'bathroom' ? `Bathroom ${i + 1}` : `Kitchen ${i + 1}`),
+        roomType: r.roomType === 'bathroom' ? 'bathroom' : 'kitchen',
+        room: r.room,
+        openings: r.openings || [],
+        items: (r.items || []).map((it) => (it.type === 'countertop' ? { ...it, layer: 'counter' } : it)),
+        theme: r.theme ? { ...r.theme } : defaultThemeForType(r.roomType === 'bathroom' ? 'bathroom' : 'kitchen'),
+        heights: r.heights ? { ...r.heights } : defaultHeightsForType(r.roomType === 'bathroom' ? 'bathroom' : 'kitchen'),
+      }));
+      if (!rooms.length) return null;
+      const activeId = rooms.some((r) => r.id === saved.activeRoomId) ? saved.activeRoomId : rooms[0].id;
+      return {
+        projectName: saved.projectName ? String(saved.projectName) : null,
+        unit: saved.unit,
+        snap: saved.snap,
+        overlays: saved.overlays,
+        activeRoomId: activeId,
+        rooms,
+      };
+    }
+    // Legacy v1 / v2 single-room format -> wrap seamlessly into 1-room v3 project
+    if (saved.room && saved.room.w && saved.room.d) {
+      const rec = createRoomRecord({
+        name: 'Main Kitchen',
+        roomType: 'kitchen',
+        room: saved.room,
+        openings: saved.openings || [],
+        items: (saved.items || []).map((it) => (it.type === 'countertop' ? { ...it, layer: 'counter' } : it)),
+        theme: saved.theme,
+        heights: saved.heights,
+      });
+      return {
+        projectName: saved.projectName ? String(saved.projectName) : null,
+        unit: saved.unit,
+        snap: saved.snap,
+        overlays: saved.overlays,
+        activeRoomId: rec.id,
+        rooms: [rec],
+      };
+    }
+    return null;
+  }
+
   function persist() {
+    syncActiveRoomToArray();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: 3,
         projectName: state.projectName,
-        room: state.room,
-        openings: state.openings,
-        items: state.items,
+        activeRoomId: state.activeRoomId,
+        rooms: state.rooms,
         unit: state.unit,
         snap: state.snap,
         overlays: state.overlays,
-        theme: state.theme,
-        heights: state.heights,
       }));
     } catch (_) { /* ignore storage quota */ }
   }
@@ -379,27 +713,22 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw);
-        if (saved && saved.room && saved.room.w && saved.room.d) {
-          state.room = saved.room;
-          state.openings = saved.openings || [];
-          state.items = (saved.items || []).map((it) => (
-            it.type === 'countertop' ? { ...it, layer: 'counter' } : it
-          ));
-          if (saved.projectName) state.projectName = String(saved.projectName);
-          if (saved.unit) state.unit = saved.unit;
-          if (saved.snap !== undefined) state.snap = saved.snap;
-          if (saved.overlays) state.overlays = { ...state.overlays, ...saved.overlays };
-          if (saved.theme) state.theme = { ...state.theme, ...saved.theme };
-          if (saved.heights) state.heights = { ...state.heights, ...saved.heights };
+        const norm = normalizeProjectData(JSON.parse(raw));
+        if (norm) {
+          state.rooms = norm.rooms;
+          if (norm.projectName) state.projectName = norm.projectName;
+          if (norm.unit) state.unit = norm.unit;
+          if (norm.snap !== undefined) state.snap = norm.snap;
+          if (norm.overlays) state.overlays = { ...state.overlays, ...norm.overlays };
+          const active = state.rooms.find((r) => r.id === norm.activeRoomId) || state.rooms[0];
+          loadActiveRoomFromRecord(active);
           return;
         }
       }
     } catch (_) { /* ignore corrupt save */ }
-    const def = makePresetLayout('l-island');
-    state.room = def.room;
-    state.openings = def.openings;
-    state.items = def.items;
+    const def = createRoomRecord({ name: 'Main Kitchen', roomType: 'kitchen', presetId: 'l-island' });
+    state.rooms = [def];
+    loadActiveRoomFromRecord(def);
   }
 
   function getSelected() {
@@ -547,8 +876,9 @@
     if (state.overlays.wallCabs) checkPairs(wallItems);
 
     // Real-world cross-layer checks:
-    const tallNoUpperTypes = new Set(['tall-pantry', 'wall-oven', 'oven-mw-stack']);
-    const noCounterTypes = new Set(['tall-pantry', 'wall-oven', 'oven-mw-stack', 'fridge', 'fridge-counter', 'range', 'dining-table']);
+    const isBath = state.roomType === 'bathroom';
+    const tallNoUpperTypes = new Set(['tall-pantry', 'wall-oven', 'oven-mw-stack', 'linen-tower']);
+    const noCounterTypes = new Set(['tall-pantry', 'wall-oven', 'oven-mw-stack', 'fridge', 'fridge-counter', 'range', 'dining-table', 'linen-tower']);
     for (const ctr of counterItems) {
       const bc = itemBox(ctr);
       for (const b of baseItems) {
@@ -571,7 +901,7 @@
             ruleWarnings.push(`${up.name} overlaps full-height ${b.name}`);
           }
         }
-        // Check upper cabinets crossing window openings
+        // Check upper cabinets / mirrors crossing window openings
         for (const op of state.openings) {
           if (op.type !== 'opening-window') continue;
           const isH = op.wall === 'n' || op.wall === 's';
@@ -581,6 +911,53 @@
           if (rectsOverlap(bu, ob, 1)) {
             ruleWarnings.push(`${up.name} crosses window opening`);
           }
+        }
+      }
+    }
+
+    // Bathroom plumbing / IRC code checks (toilet 15" centerline to side, 21" front clearance)
+    if (isBath) {
+      const toilets = baseItems.filter((i) => i.role === 'toilet');
+      for (const wc of toilets) {
+        const bw = itemBox(wc);
+        const horizFace = wc.rot === 0 || wc.rot === 180;
+        const sideLeft = horizFace ? bw.cx : bw.cy;
+        const sideRight = horizFace ? (state.room.w - bw.cx) : (state.room.d - bw.cy);
+        if (sideLeft < 14.5 || sideRight < 14.5) {
+          ruleWarnings.push(`${wc.name} needs 15" min centerline to side wall`);
+        }
+        // Check adjacent fixtures squeezing centerline
+        for (const other of baseItems) {
+          if (other.id === wc.id) continue;
+          const bo = itemBox(other);
+          if (horizFace) {
+            if (bw.y < bo.y2 - 2 && bw.y2 > bo.y + 2) {
+              if (bo.x >= bw.x2 - 1 && (bo.x - bw.cx) < 14.5) ruleWarnings.push(`Toilet tight next to ${other.name} (<15" centerline)`);
+              if (bo.x2 <= bw.x + 1 && (bw.cx - bo.x2) < 14.5) ruleWarnings.push(`Toilet tight next to ${other.name} (<15" centerline)`);
+            }
+          } else {
+            if (bw.x < bo.x2 - 2 && bw.x2 > bo.x + 2) {
+              if (bo.y >= bw.y2 - 1 && (bo.y - bw.cy) < 14.5) ruleWarnings.push(`Toilet tight next to ${other.name} (<15" centerline)`);
+              if (bo.y2 <= bw.y + 1 && (bw.cy - bo.y2) < 14.5) ruleWarnings.push(`Toilet tight next to ${other.name} (<15" centerline)`);
+            }
+          }
+        }
+        // Front clearance check (21" minimum)
+        let frontClear = Infinity;
+        if (wc.rot === 0) frontClear = state.room.d - bw.y2;
+        if (wc.rot === 180) frontClear = bw.y;
+        if (wc.rot === 270) frontClear = state.room.w - bw.x2;
+        if (wc.rot === 90) frontClear = bw.x;
+        for (const other of baseItems) {
+          if (other.id === wc.id) continue;
+          const bo = itemBox(other);
+          if (wc.rot === 0 && bw.x < bo.x2 - 2 && bw.x2 > bo.x + 2 && bo.y >= bw.y2 - 1) frontClear = Math.min(frontClear, bo.y - bw.y2);
+          if (wc.rot === 180 && bw.x < bo.x2 - 2 && bw.x2 > bo.x + 2 && bo.y2 <= bw.y + 1) frontClear = Math.min(frontClear, bw.y - bo.y2);
+          if (wc.rot === 270 && bw.y < bo.y2 - 2 && bw.y2 > bo.y + 2 && bo.x >= bw.x2 - 1) frontClear = Math.min(frontClear, bo.x - bw.x2);
+          if (wc.rot === 90 && bw.y < bo.y2 - 2 && bw.y2 > bo.y + 2 && bo.x2 <= bw.x + 1) frontClear = Math.min(frontClear, bw.x - bo.x2);
+        }
+        if (frontClear < 20.5) {
+          ruleWarnings.push(`Toilet front clearance is ${formatDim(Math.max(0, frontClear))} (21" min)`);
         }
       }
     }
@@ -928,6 +1305,56 @@
       // Inner subtle X
       el('line', { x1: x + 2, y1: y + 2, x2: x + w - 2, y2: y + d - 6, stroke: 'rgba(71,85,105,0.22)', 'stroke-width': 0.4 }, g);
       el('line', { x1: x + w - 2, y1: y + 2, x2: x + 2, y2: y + d - 6, stroke: 'rgba(71,85,105,0.22)', 'stroke-width': 0.4 }, g);
+    } else if (type === 'vanity-single' || type === 'vanity-double' || type === 'basin-dropin') {
+      if (type !== 'basin-dropin') {
+        el('line', { x1: x, y1: y + d - 1.8, x2: x + w, y2: y + d - 1.8, stroke: 'rgba(30,41,59,0.35)', 'stroke-width': 0.45 }, g);
+      }
+      const basins = type === 'vanity-double' ? [-w * 0.25, w * 0.25] : [0];
+      const bw = type === 'vanity-double' ? Math.min(18, w * 0.34) : Math.min(19, w * 0.58);
+      const bd = Math.min(13, d - 6);
+      for (const bx of basins) {
+        el('ellipse', { cx: bx, cy: 1.4, rx: bw / 2, ry: bd / 2, fill: '#f8fafc', stroke: '#475569', 'stroke-width': 0.5 }, g);
+        el('circle', { cx: bx, cy: 1.6, r: 1.0, fill: '#94a3b8' }, g);
+        el('circle', { cx: bx, cy: -d / 2 + 2.2, r: 0.8, fill: '#475569' }, g);
+        el('line', { x1: bx, y1: -d / 2 + 2.2, x2: bx, y2: -bd / 2 + 2.4, stroke: '#475569', 'stroke-width': 0.85, 'stroke-linecap': 'round' }, g);
+      }
+    } else if (type === 'toilet' || type === 'toilet-wall') {
+      if (type === 'toilet') {
+        el('rect', { x: -w * 0.42, y: y + 1, width: w * 0.84, height: 8, rx: 1.5, fill: '#f8fafc', stroke, 'stroke-width': 0.55 }, g);
+      }
+      const bowlCy = type === 'toilet-wall' ? 1 : 5;
+      el('ellipse', { cx: 0, cy: bowlCy, rx: w * 0.4, ry: d * 0.31, fill: '#ffffff', stroke, 'stroke-width': 0.55 }, g);
+      el('ellipse', { cx: 0, cy: bowlCy, rx: w * 0.27, ry: d * 0.21, fill: '#f1f5f9', stroke: '#94a3b8', 'stroke-width': 0.4 }, g);
+    } else if (type === 'bidet') {
+      el('ellipse', { cx: 0, cy: 2, rx: w * 0.42, ry: d * 0.36, fill: '#ffffff', stroke, 'stroke-width': 0.55 }, g);
+      el('ellipse', { cx: 0, cy: 2.5, rx: w * 0.28, ry: d * 0.23, fill: '#e0f2fe', stroke: '#64748b', 'stroke-width': 0.4 }, g);
+      el('circle', { cx: 0, cy: y + 3.2, r: 0.9, fill: '#475569' }, g);
+    } else if (type === 'shower-walkin') {
+      // Slope lines to center drain + glass panel along front
+      el('line', { x1: x + 1, y1: y + 1, x2: x + w - 1, y2: y + d - 1, stroke: 'rgba(14, 116, 144, 0.32)', 'stroke-width': 0.45 }, g);
+      el('line', { x1: x + w - 1, y1: y + 1, x2: x + 1, y2: y + d - 1, stroke: 'rgba(14, 116, 144, 0.32)', 'stroke-width': 0.45 }, g);
+      el('circle', { cx: 0, cy: 0, r: 1.8, fill: '#64748b', stroke: '#334155', 'stroke-width': 0.4 }, g);
+      el('line', { x1: x, y1: y + d - 0.8, x2: x + w * 0.65, y2: y + d - 0.8, stroke: '#0284c7', 'stroke-width': 1.1 }, g);
+      el('circle', { cx: 0, cy: y + 3.2, r: 1.2, fill: '#0284c7', opacity: 0.7 }, g);
+    } else if (type === 'tub-alcove' || type === 'tub-freestanding') {
+      const rx = type === 'tub-freestanding' ? d * 0.45 : 3;
+      el('rect', { x: x + 2.5, y: y + 2.5, width: w - 5, height: d - 5, rx, fill: '#e0f2fe', stroke: '#475569', 'stroke-width': 0.5 }, g);
+      el('circle', { cx: x + 7.5, cy: 0, r: 1.3, fill: '#64748b' }, g);
+      el('circle', { cx: type === 'tub-freestanding' ? 0 : x + 2.2, cy: type === 'tub-freestanding' ? y + 1.5 : 0, r: 0.9, fill: '#475569' }, g);
+    } else if (type === 'linen-tower') {
+      el('line', { x1: x, y1: y, x2: x + w, y2: y + d, stroke: 'rgba(30,41,59,0.28)', 'stroke-width': 0.45 }, g);
+      el('line', { x1: x + w, y1: y, x2: x, y2: y + d, stroke: 'rgba(30,41,59,0.28)', 'stroke-width': 0.45 }, g);
+      el('line', { x1: x, y1: y + d - 2, x2: x + w, y2: y + d - 2, stroke: '#334155', 'stroke-width': 0.55 }, g);
+    } else if (type === 'mirror' || type === 'medicine-cab') {
+      el('rect', { x, y, width: w, height: d, fill: 'rgba(186, 230, 253, 0.5)', stroke: flags.selected ? '#b45309' : '#0284c7', 'stroke-width': 0.55 }, g);
+      el('line', { x1: x + 2, y1: y + d, x2: x + 6, y2: y, stroke: '#0284c7', 'stroke-width': 0.35, opacity: 0.5 }, g);
+    } else if (type === 'towel-bar') {
+      el('line', { x1: x + 1, y1: 0, x2: x + w - 1, y2: 0, stroke: '#334155', 'stroke-width': 0.9, 'stroke-linecap': 'round' }, g);
+    } else if (type === 'glass-partition') {
+      el('rect', { x, y, width: w, height: d, fill: 'rgba(125, 211, 252, 0.55)', stroke: '#0284c7', 'stroke-width': 0.55 }, g);
+    } else if (type === 'shower-bench') {
+      el('line', { x1: x + 2, y1: y + d * 0.33, x2: x + w - 2, y2: y + d * 0.33, stroke: 'rgba(51,65,85,0.35)', 'stroke-width': 0.4 }, g);
+      el('line', { x1: x + 2, y1: y + d * 0.66, x2: x + w - 2, y2: y + d * 0.66, stroke: 'rgba(51,65,85,0.35)', 'stroke-width': 0.4 }, g);
     } else if (type === 'dishwasher') {
       el('line', { x1: x, y1: y + d - 2.2, x2: x + w, y2: y + d - 2.2, stroke: '#475569', 'stroke-width': 0.5 }, g);
       el('line', { x1: x + 2, y1: y + 2, x2: x + w - 2, y2: y + d - 4, stroke: 'rgba(71,85,105,0.35)', 'stroke-width': 0.4, 'stroke-dasharray': '1.8 1.2' }, g);
@@ -1212,6 +1639,7 @@
 
   function renderWorkTriangle(tri) {
     layerTriangle.innerHTML = '';
+    if (state.roomType === 'bathroom') return;
     if (!tri) {
       workTriangleBadge.textContent = 'Triangle: place sink, range, fridge';
       workTriangleBadge.className = 'status-pill';
@@ -1718,7 +2146,7 @@
   // ---- Catalog UI ----
   function renderCategoryTabs() {
     categoryTabs.innerHTML = '';
-    for (const cat of window.KITCHEN_CATEGORIES) {
+    for (const cat of getCategoriesForType()) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `cat-tab${state.activeCategory === cat.id ? ' is-active' : ''}`;
@@ -1767,7 +2195,7 @@
   function renderCatalog() {
     catalogList.innerHTML = '';
     const q = state.searchQuery.trim().toLowerCase();
-    const filtered = window.KITCHEN_CATALOG.filter((item) => {
+    const filtered = getCatalogForType().filter((item) => {
       if (state.activeCategory !== 'all' && item.category !== state.activeCategory) return false;
       if (q && !item.name.toLowerCase().includes(q) && !item.short.toLowerCase().includes(q)) return false;
       return true;
@@ -1787,6 +2215,11 @@
       upper: 'Upper / Wall Cabinets',
       appliances: 'Appliances',
       island: 'Island & Fixtures',
+      vanities: 'Vanities & Basins',
+      wet: 'Showers & Tubs',
+      toilet: 'Toilets & Bidets',
+      storage: 'Storage',
+      wall: 'Mirrors & Wall',
       openings: 'Doors & Windows',
     };
     for (const item of filtered) {
@@ -2122,37 +2555,44 @@
       `);
     }
 
-    // Room Metrics & Kitchen Checks
+    // Room Metrics & Code Checks
+    const isBath = state.roomType === 'bathroom';
     const areaSqFt = Math.round(((state.room.w * state.room.d) - (getNotchRect(state.room) ? getNotchRect(state.room).w * getNotchRect(state.room).d : 0)) / 144);
     const baseRunInches = state.items.filter((i) => i.layer === 'base' && i.type !== 'island' && i.type !== 'dining-table').reduce((acc, i) => acc + i.w, 0);
-    const baseCount = state.items.filter((i) => ['base-cabinet', 'drawer-base', 'corner-base', 'sink-base', 'tall-pantry', 'trash-pullout'].includes(i.type)).length;
+    const baseCount = state.items.filter((i) => isBath
+      ? ['vanity-single', 'vanity-double', 'toilet', 'toilet-wall', 'bidet', 'shower-walkin', 'tub-alcove', 'tub-freestanding', 'linen-tower'].includes(i.type)
+      : ['base-cabinet', 'drawer-base', 'corner-base', 'sink-base', 'tall-pantry', 'trash-pullout'].includes(i.type)).length;
     const { issues, tri } = metrics;
 
     const checks = [];
-    if (tri) {
-      checks.push({
-        cls: tri.ok ? 'is-ok' : 'is-warn',
-        text: tri.ok
-          ? `Work triangle is ${formatDim(tri.total)} (balanced 12'–26').`
-          : `Work triangle is ${formatDim(tri.total)}. Ideal total is 12'–26', each leg 4'–9'.`,
-      });
-    } else {
-      checks.push({ cls: '', text: 'Add a sink, range, and fridge to measure the work triangle.' });
-    }
-    if (issues.minIslandGap !== null) {
-      const ok = issues.minIslandGap >= 36;
-      checks.push({
-        cls: ok ? 'is-ok' : 'is-warn',
-        text: ok
-          ? `Island walkway clearance: ${formatDim(issues.minIslandGap)} (good, 36"+).`
-          : `Island walkway is tight (${formatDim(issues.minIslandGap)}). Aim for 36"–48".`,
-      });
+    if (!isBath) {
+      if (tri) {
+        checks.push({
+          cls: tri.ok ? 'is-ok' : 'is-warn',
+          text: tri.ok
+            ? `Work triangle is ${formatDim(tri.total)} (balanced 12'–26').`
+            : `Work triangle is ${formatDim(tri.total)}. Ideal total is 12'–26', each leg 4'–9'.`,
+        });
+      } else {
+        checks.push({ cls: '', text: 'Add a sink, range, and fridge to measure the work triangle.' });
+      }
+      if (issues.minIslandGap !== null) {
+        const ok = issues.minIslandGap >= 36;
+        checks.push({
+          cls: ok ? 'is-ok' : 'is-warn',
+          text: ok
+            ? `Island walkway clearance: ${formatDim(issues.minIslandGap)} (good, 36"+).`
+            : `Island walkway is tight (${formatDim(issues.minIslandGap)}). Aim for 36"–48".`,
+        });
+      }
+    } else if (issues.ruleWarnings.length === 0 && issues.collidingIds.size === 0) {
+      checks.push({ cls: 'is-ok', text: 'Toilet & fixture clearances look good.' });
     }
     if (issues.collidingIds.size > 0) {
       checks.push({ cls: 'is-error', text: `${issues.collidingIds.size} item(s) overlap.` });
     }
     if (issues.ruleWarnings) {
-      for (const w of issues.ruleWarnings.slice(0, 3)) {
+      for (const w of issues.ruleWarnings.slice(0, 4)) {
         checks.push({ cls: 'is-warn', text: w });
       }
     }
@@ -2166,12 +2606,12 @@
             <div class="stat-value">${areaSqFt} sq ft</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Cabinets</div>
-            <div class="stat-value">${baseCount} base</div>
+            <div class="stat-label">${isBath ? 'Fixtures' : 'Cabinets'}</div>
+            <div class="stat-value">${baseCount} ${isBath ? 'pcs' : 'base'}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Wall Run</div>
-            <div class="stat-value">${formatDim(baseRunInches)}</div>
+            <div class="stat-label">${isBath ? 'Room Type' : 'Wall Run'}</div>
+            <div class="stat-value">${isBath ? 'Bathroom' : formatDim(baseRunInches)}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Openings</div>
@@ -2939,7 +3379,11 @@
   });
 
   document.getElementById('btn-room-setup').addEventListener('click', () => {
-    document.getElementById('input-project-name').value = state.projectName === 'Kitchen Studio' ? '' : (state.projectName || '');
+    const activeRec = getActiveRoomRecord();
+    document.getElementById('input-project-name').value = state.projectName === 'Home Studio' ? '' : (state.projectName || '');
+    document.getElementById('input-room-name').value = activeRec ? activeRec.name : '';
+    const delBtn = document.getElementById('btn-delete-room');
+    if (delBtn) delBtn.disabled = state.rooms.length <= 1;
     document.getElementById('input-room-w').value = formatDim(state.room.w);
     document.getElementById('input-room-d').value = formatDim(state.room.d);
     document.getElementById('input-wall-t').value = `${state.room.wallT}"`;
@@ -2959,10 +3403,14 @@
   document.getElementById('form-room').addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'apply') return;
     const pName = document.getElementById('input-project-name').value.trim();
-    state.projectName = pName || 'Kitchen Studio';
+    state.projectName = pName || 'Home Studio';
+    const activeRec = getActiveRoomRecord();
+    const rName = document.getElementById('input-room-name').value.trim();
+    if (activeRec && rName) activeRec.name = rName;
     syncProjectTitle();
-    const nw = clamp(parseDim(document.getElementById('input-room-w').value, state.room.w), 60, 600);
-    const nd = clamp(parseDim(document.getElementById('input-room-d').value, state.room.d), 60, 600);
+    renderRoomTabs();
+    const nw = clamp(parseDim(document.getElementById('input-room-w').value, state.room.w), 36, 600);
+    const nd = clamp(parseDim(document.getElementById('input-room-d').value, state.room.d), 36, 600);
     state.room = {
       w: nw,
       d: nd,
@@ -2988,23 +3436,98 @@
     renderAll();
   });
 
+  document.getElementById('btn-duplicate-room').addEventListener('click', () => {
+    syncActiveRoomToArray();
+    const cur = getActiveRoomRecord();
+    if (!cur) return;
+    const copy = createRoomRecord({
+      name: `${cur.name} Copy`,
+      roomType: cur.roomType,
+      room: JSON.parse(JSON.stringify(cur.room)),
+      openings: JSON.parse(JSON.stringify(cur.openings)),
+      items: JSON.parse(JSON.stringify(cur.items)).map((it) => ({ ...it, id: uid('it') })),
+      theme: { ...cur.theme },
+      heights: { ...cur.heights },
+    });
+    state.rooms.push(copy);
+    dialogRoom.close();
+    switchRoom(copy.id);
+    pushHistory();
+  });
+
+  document.getElementById('btn-delete-room').addEventListener('click', async () => {
+    if (await deleteRoom(state.activeRoomId)) {
+      dialogRoom.close();
+    }
+  });
+
+  // Add Room Dialog
+  const dialogAddRoom = document.getElementById('dialog-add-room');
+  const addRoomPresetSelect = document.getElementById('input-add-room-preset');
+  const addRoomNameInput = document.getElementById('input-add-room-name');
+
+  function populateAddRoomPresets() {
+    const list = getPresetsForType(addRoomType);
+    addRoomPresetSelect.innerHTML = list.map((p) => `<option value="${p.id}">${escapeHtml(p.name)} — ${escapeHtml(p.description)}</option>`).join('');
+    if (addRoomType === 'bathroom') {
+      const count = state.rooms.filter((r) => r.roomType === 'bathroom').length;
+      addRoomNameInput.value = count === 0 ? 'Primary Bath' : `Bathroom ${count + 1}`;
+    } else {
+      const count = state.rooms.filter((r) => r.roomType === 'kitchen').length;
+      addRoomNameInput.value = count === 0 ? 'Main Kitchen' : `Kitchen ${count + 1}`;
+    }
+  }
+
+  document.querySelectorAll('#add-room-type .room-type-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      addRoomType = btn.dataset.roomType;
+      document.querySelectorAll('#add-room-type .room-type-card').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      populateAddRoomPresets();
+    });
+  });
+
+  document.getElementById('btn-add-room').addEventListener('click', () => {
+    addRoomType = 'bathroom';
+    document.querySelectorAll('#add-room-type .room-type-card').forEach((b) => {
+      const active = b.dataset.roomType === addRoomType;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    populateAddRoomPresets();
+    dialogAddRoom.showModal();
+  });
+
+  document.getElementById('form-add-room').addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value !== 'add') return;
+    syncActiveRoomToArray();
+    const name = addRoomNameInput.value.trim() || (addRoomType === 'bathroom' ? 'Bathroom' : 'Kitchen');
+    const presetId = addRoomPresetSelect.value;
+    const rec = createRoomRecord({ name, roomType: addRoomType, presetId });
+    state.rooms.push(rec);
+    switchRoom(rec.id);
+    pushHistory();
+  });
+
   // Presets Dialog
   const dialogPresets = document.getElementById('dialog-presets');
   const presetGrid = document.getElementById('preset-grid');
   function buildPresetsUi() {
     presetGrid.innerHTML = '';
-    for (const p of window.KITCHEN_PRESETS) {
+    for (const p of getPresetsForType()) {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'preset-card';
       card.innerHTML = `<strong>${escapeHtml(p.name)}</strong><span>${escapeHtml(p.description)}</span>`;
       card.addEventListener('click', () => {
-        const next = makePresetLayout(p.id);
+        const next = makePresetLayout(p.id, state.roomType);
         state.room = next.room;
         state.openings = next.openings;
         state.items = next.items;
-        state.selectedId = null;
-        state.selectedKind = null;
+        clearSelection();
         pushHistory();
         zoomFit();
         renderAll();
@@ -3022,19 +3545,22 @@
   const aiPromptPreview = document.getElementById('export-ai-prompt');
 
   function getExportPayload() {
+    syncActiveRoomToArray();
     return JSON.stringify({
-      version: 2,
-      projectName: state.projectName || 'Kitchen Studio',
+      version: 3,
+      projectName: state.projectName || 'Home Studio',
+      activeRoomId: state.activeRoomId,
+      rooms: state.rooms,
       unit: state.unit,
-      room: state.room,
-      openings: state.openings,
-      items: state.items,
-      theme: state.theme,
-      heights: state.heights,
+      snap: state.snap,
+      overlays: state.overlays,
     }, null, 2);
   }
 
   function buildAiRenderPrompt() {
+    const isBath = state.roomType === 'bathroom';
+    const activeRec = getActiveRoomRecord();
+    const roomLabel = activeRec ? activeRec.name : (isBath ? 'Bathroom' : 'Kitchen');
     const { w, d, shape, notchW, notchD } = state.room;
     const t = state.theme || {};
     const h = state.heights || {};
@@ -3091,24 +3617,42 @@
       ? `L-shape room with ${notchW}" × ${notchD}" cutout at ${shape.toUpperCase()}`
       : 'Rectangular room';
 
+    const paletteLines = isBath
+      ? [
+        `- Vanity & linen storage: ${t.baseColor || '#d0b38f'}`,
+        `- Wall cabinets / medicine cabinet trim: ${t.upperColor || '#f3f1ec'}`,
+        `- Vanity countertop: ${t.counterColor || '#f6f5f2'} honed stone`,
+        `- Shower / wall tile: ${t.backsplashColor || '#eceae4'}`,
+        `- Floor tile: ${t.floorColor || '#dcd8cf'}`,
+        `- Painted walls: ${t.wallColor || '#f6f4ef'}`,
+        `- Faucets, shower trim & hardware: ${t.hardware || '#b89445'}`,
+      ]
+      : [
+        `- Base cabinets & tall units: ${t.baseColor || '#f6f8f2'} shaker doors`,
+        `- Upper cabinets: ${t.upperColor || '#f1eee7'} shaker doors`,
+        `- Island & dining table: ${t.islandColor || '#756161'}`,
+        `- Countertops: ${t.counterColor || '#edeae2'} honed quartz`,
+        `- Backsplash: ${t.backsplashColor || '#e7e4dc'} subway tile`,
+        `- Floor: ${t.floorColor || '#d8c4b0'} wide-plank wood flooring`,
+        `- Walls: ${t.wallColor || '#f3f0e9'} matte plaster`,
+        `- Hardware & faucet: ${t.hardware || '#b89445'}`,
+      ];
+
+    const angleNames = isBath
+      ? 'Angle 1: Corner A, Angle 2: Corner B, Angle 3: Vanity View, Angle 4: Overview'
+      : 'Angle 1: Corner A, Angle 2: Corner B, Angle 3: Sink View, Angle 4: Overview';
+
     return [
-      `Generate photorealistic interior architectural photographs (16:9 landscape, natural daylight, 24mm lens, straight vertical lines, no text/labels/watermarks) of "${state.projectName || 'Kitchen Studio'}".`,
+      `Generate photorealistic interior architectural photographs (16:9 landscape, natural daylight, 24mm lens, straight vertical lines, no text/labels/watermarks) of the ${isBath ? 'bathroom' : 'kitchen'} "${roomLabel}" in project "${state.projectName || 'Home Studio'}".`,
       '',
-      'ANGLES TO GENERATE: Create 1 photorealistic render matching EACH attached 3D angle PNG (Angle 1: Corner A, Angle 2: Corner B, Angle 3: Sink View, Angle 4: Overview). If your tool can only output 1 image per reply, start with Angle 1 and keep the exact same fixtures, colors, and materials across subsequent angles.',
+      `ANGLES TO GENERATE: Create 1 photorealistic render matching EACH attached 3D angle PNG (${angleNames}). If your tool can only output 1 image per reply, start with Angle 1 and keep the exact same fixtures, colors, and materials across subsequent angles.`,
       '',
-      'IMPORTANT: Use the attached 3D angle PNGs (especially overview) as strict geometry references. Follow every wall opening, cabinet position, and island/table orientation accurately. DO NOT invent extra windows, doors, or openings beyond those listed below.',
+      'IMPORTANT: Use the attached 3D angle PNGs (especially overview) as strict geometry references. Follow every wall opening, fixture position, and orientation accurately. DO NOT invent extra windows, doors, or openings beyond those listed below.',
       '',
-      `ROOM: ${formatDim(w, 'ft-in')} wide (West–East) × ${formatDim(d, 'ft-in')} deep (North–South), ${shapeNote}. Ceiling height ${h.ceiling || 96}", countertop height ${(h.baseCab || 34.5) + (h.counterThick || 1.5)}", upper cabinets from ${h.upperBottom || 54}" to ${(h.upperBottom || 54) + (h.upperHeight || 36)}".`,
+      `ROOM: ${formatDim(w, 'ft-in')} wide (West–East) × ${formatDim(d, 'ft-in')} deep (North–South), ${shapeNote}. Ceiling height ${h.ceiling || 96}", ${isBath ? 'vanity' : 'countertop'} height ${(h.baseCab || 34.5) + (h.counterThick || 1.5)}".`,
       '',
       'COLOR PALETTE & MATERIALS:',
-      `- Base cabinets & tall units: ${t.baseColor || '#f6f8f2'} shaker doors`,
-      `- Upper cabinets: ${t.upperColor || '#f1eee7'} shaker doors`,
-      `- Island & dining table: ${t.islandColor || '#756161'}`,
-      `- Countertops: ${t.counterColor || '#edeae2'} honed quartz`,
-      `- Backsplash: ${t.backsplashColor || '#e7e4dc'} subway tile`,
-      `- Floor: ${t.floorColor || '#d8c4b0'} wide-plank wood flooring`,
-      `- Walls: ${t.wallColor || '#f3f0e9'} matte plaster`,
-      `- Hardware & faucet: ${t.hardware || '#b89445'}`,
+      ...paletteLines,
       '',
       'WALL-BY-WALL LAYOUT:',
       ...wallLines,
@@ -3117,18 +3661,39 @@
   }
 
   document.getElementById('btn-export').addEventListener('click', () => {
+    syncActiveRoomToArray();
     jsonPreview.value = getExportPayload();
     if (aiPromptPreview) aiPromptPreview.value = buildAiRenderPrompt();
+    const activeRec = getActiveRoomRecord();
+    const activeName = activeRec ? activeRec.name : 'Current Room';
+    const activeKind = state.roomType === 'bathroom' ? 'Bathroom' : 'Kitchen';
+    const scopeNote = document.getElementById('export-scope-note');
+    if (scopeNote) {
+      if (state.rooms.length === 1) {
+        scopeNote.innerHTML = `AI renders (4 PNGs + prompt): <strong>${escapeHtml(activeName)}</strong> (${activeKind})<br>Layout JSON: <strong>${escapeHtml(activeName)}</strong> (1 room)`;
+      } else {
+        const allNames = state.rooms.map((r) => r.name).join(', ');
+        scopeNote.innerHTML = `AI renders (4 PNGs + prompt): <strong>${escapeHtml(activeName)}</strong> (${activeKind} — active tab)<br>Layout JSON: all <strong>${state.rooms.length} rooms</strong> (${escapeHtml(allNames)})`;
+      }
+    }
+    const stepNote = document.getElementById('export-step-note');
+    if (stepNote) {
+      stepNote.innerHTML = `<b>3.</b> Upload the 4 downloaded 3D PNGs for <strong>${escapeHtml(activeName)}</strong> + paste the prompt into your AI tool.`;
+    }
+    const copyLabel = document.querySelector('#btn-copy-ai-prompt .btn-step-label');
+    if (copyLabel) copyLabel.textContent = `Copy AI Prompt (${activeName})`;
     dialogExport.showModal();
   });
 
   document.getElementById('btn-copy-ai-prompt').addEventListener('click', async () => {
     const label = document.querySelector('#btn-copy-ai-prompt .btn-step-label');
+    const activeRec = getActiveRoomRecord();
+    const baseLabel = `Copy AI Prompt (${activeRec ? activeRec.name : 'Current Room'})`;
     try {
       await navigator.clipboard.writeText(buildAiRenderPrompt());
       if (label) {
         label.textContent = 'Copied!';
-        setTimeout(() => { label.textContent = 'Copy AI Prompt'; }, 1400);
+        setTimeout(() => { label.textContent = baseLabel; }, 1400);
       }
     } catch (_) {
       if (aiPromptPreview) aiPromptPreview.select();
@@ -3159,43 +3724,57 @@
   });
 
   document.getElementById('btn-export-bundle').addEventListener('click', () => {
-    const slug = getProjectSlug();
-    downloadBlob(new Blob([getExportPayload()], { type: 'application/json' }), `${slug}-layout.json`);
+    downloadBlob(new Blob([getExportPayload()], { type: 'application/json' }), `${getProjectSlug()}-layout.json`);
     const k = ensure3D();
     if (k) {
       k.setData({ room: state.room, openings: state.openings, items: state.items }, state.theme, state.heights);
-      k.captureFourAngles(slug);
+      k.captureFourAngles(getRoomSlug());
     }
   });
 
   function importLayoutFromFile(file, onSuccess) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
-        const data = JSON.parse(String(reader.result));
-        if (!data.room || !data.room.w || !data.room.d) throw new Error('Invalid layout file');
+        const raw = JSON.parse(String(reader.result));
+        const norm = normalizeProjectData(raw);
+        if (!norm) throw new Error('Invalid layout file');
+        const roomWord = norm.rooms.length === 1 ? '1 room' : `${norm.rooms.length} rooms`;
+        const confirmed = await showConfirm({
+          title: 'Replace Current Project?',
+          message: `Uploading "${file.name}" (${roomWord}) will replace your current project and all current changes will be lost.`,
+          confirmLabel: 'Replace Project',
+          cancelLabel: 'Cancel',
+          danger: true,
+        });
+        if (!confirmed) return;
         const fallbackName = file.name ? file.name.replace(/\.json$/i, '').replace(/[-_]+/g, ' ').trim() : '';
-        state.projectName = (typeof data.projectName === 'string' && data.projectName.trim())
-          ? data.projectName.trim()
-          : (fallbackName || 'Kitchen Studio');
-        state.room = data.room;
-        state.openings = data.openings || [];
-        state.items = (data.items || []).map((it) => (
-          it.type === 'countertop' ? { ...it, layer: 'counter' } : it
-        ));
-        if (data.unit) { state.unit = data.unit; unitSelect.value = data.unit; }
-        if (data.theme) state.theme = { ...state.theme, ...data.theme };
-        if (data.heights) state.heights = { ...state.heights, ...data.heights };
-        state.selectedId = null;
-        state.selectedKind = null;
+        state.projectName = norm.projectName || fallbackName || 'Home Studio';
+        state.rooms = norm.rooms;
+        if (norm.unit) { state.unit = norm.unit; unitSelect.value = norm.unit; }
+        if (norm.snap !== undefined) { state.snap = norm.snap; snapSelect.value = String(norm.snap); }
+        if (norm.overlays) state.overlays = { ...state.overlays, ...norm.overlays };
+        historyByRoom.clear();
+        const active = state.rooms.find((r) => r.id === norm.activeRoomId) || state.rooms[0];
+        loadActiveRoomFromRecord(active);
+        clearSelection();
         syncProjectTitle();
+        syncRoomTypeUi();
+        renderRoomTabs();
+        renderCategoryTabs();
+        renderCatalog();
+        buildPresetsUi();
         pushHistory();
         zoomFit();
         renderAll();
+        if (state.mode === '3d') renderThemePanel();
         if (onSuccess) onSuccess();
       } catch (err) {
-        alert(`Could not import layout: ${err.message}`);
+        await showNotice({
+          title: 'Could Not Import Layout',
+          message: err.message || 'The selected file is not a valid layout JSON.',
+        });
       }
     };
     reader.readAsText(file);
@@ -3270,19 +3849,32 @@
 
   function renderThemePanel() {
     if (!window.Kitchen3D) return;
-    const presets = window.Kitchen3D.THEME_PRESETS;
+    const isBath = state.roomType === 'bathroom';
+    const presets = window.Kitchen3D.getThemePresetsForType
+      ? window.Kitchen3D.getThemePresetsForType(state.roomType)
+      : window.Kitchen3D.THEME_PRESETS;
     const t = state.theme;
     const h = state.heights;
-    const colorRows = [
-      ['baseColor', 'Base Cabinets'],
-      ['upperColor', 'Upper Cabinets'],
-      ['islandColor', 'Island / Table'],
-      ['counterColor', 'Countertop'],
-      ['backsplashColor', 'Backsplash'],
-      ['floorColor', 'Floor'],
-      ['wallColor', 'Walls'],
-      ['hardware', 'Hardware Metal'],
-    ];
+    const colorRows = isBath
+      ? [
+        ['baseColor', 'Vanity & Storage'],
+        ['upperColor', 'Wall / Med Cab'],
+        ['counterColor', 'Vanity Top'],
+        ['backsplashColor', 'Shower / Wall Tile'],
+        ['floorColor', 'Floor Tile'],
+        ['wallColor', 'Painted Walls'],
+        ['hardware', 'Faucets & Hardware'],
+      ]
+      : [
+        ['baseColor', 'Base Cabinets'],
+        ['upperColor', 'Upper Cabinets'],
+        ['islandColor', 'Island / Table'],
+        ['counterColor', 'Countertop'],
+        ['backsplashColor', 'Backsplash'],
+        ['floorColor', 'Floor'],
+        ['wallColor', 'Walls'],
+        ['hardware', 'Hardware Metal'],
+      ];
 
     themeContent.innerHTML = `
       <section class="insp-section">
@@ -3317,7 +3909,7 @@
           <input type="range" min="84" max="144" step="6" data-height-key="ceiling" value="${h.ceiling}">
         </label>
         <label class="range-field">
-          <span class="range-field-head"><span>Upper Cabinet Top</span><span>${h.upperBottom + h.upperHeight}"</span></span>
+          <span class="range-field-head"><span>${isBath ? 'Mirror / Wall Cab Top' : 'Upper Cabinet Top'}</span><span>${h.upperBottom + h.upperHeight}"</span></span>
           <input type="range" min="24" max="48" step="3" data-height-key="upperHeight" value="${h.upperHeight}">
         </label>
         <label class="checkbox-row">
@@ -3410,11 +4002,11 @@
   });
   document.getElementById('btn-3d-snapshot').addEventListener('click', () => {
     const k = ensure3D();
-    if (k) k.downloadSnapshot(`${getProjectSlug()}-3d-${k.activeCam}.png`);
+    if (k) k.downloadSnapshot(`${getRoomSlug()}-3d-${k.activeCam}.png`);
   });
   document.getElementById('btn-3d-snap-all').addEventListener('click', () => {
     const k = ensure3D();
-    if (k) k.captureFourAngles(getProjectSlug());
+    if (k) k.captureFourAngles(getRoomSlug());
   });
 
   // ---- Welcome / Startup Modal ----
@@ -3428,7 +4020,7 @@
     if (!inputWelcomeName) return;
     const val = inputWelcomeName.value.trim();
     if (val) state.projectName = val;
-    else if (!state.projectName) state.projectName = 'Kitchen Studio';
+    else if (!state.projectName) state.projectName = 'Home Studio';
     syncProjectTitle();
     persist();
   }
@@ -3438,7 +4030,9 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      return !!(saved && saved.room && saved.room.w && saved.room.d);
+      if (!saved) return false;
+      if (Array.isArray(saved.rooms) && saved.rooms.length > 0) return true;
+      return !!(saved.room && saved.room.w && saved.room.d);
     } catch (_) {
       return false;
     }
@@ -3447,7 +4041,9 @@
   function openWelcomeModal(btnLabel) {
     try { chkWelcomeHide.checked = localStorage.getItem(WELCOME_KEY) === '1'; } catch (_) { /* ignore */ }
     if (inputWelcomeName) {
-      inputWelcomeName.value = state.projectName === 'Kitchen Studio' ? '' : (state.projectName || '');
+      inputWelcomeName.value = (state.projectName === 'Home Studio' || state.projectName === 'Kitchen Studio')
+        ? ''
+        : (state.projectName || '');
     }
     btnWelcomeContinue.textContent = btnLabel || (hasSavedLayout() ? 'Continue Layout' : 'Use Default Layout');
     if (dialogWelcome && typeof dialogWelcome.showModal === 'function' && !dialogWelcome.open) {
@@ -3455,10 +4051,37 @@
     }
   }
 
-  btnWelcomeContinue.addEventListener('click', applyWelcomeProjectName);
+  document.querySelectorAll('#welcome-room-type .room-type-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      welcomeRoomType = btn.dataset.roomType;
+      document.querySelectorAll('#welcome-room-type .room-type-card').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    });
+  });
+
+  btnWelcomeContinue.addEventListener('click', () => {
+    applyWelcomeProjectName();
+    if (!hadSavedBeforeBoot && welcomeRoomType === 'bathroom' && state.rooms.length === 1 && state.roomType !== 'bathroom') {
+      const bath = createRoomRecord({ name: 'Primary Bath', roomType: 'bathroom', presetId: 'primary-bath' });
+      state.rooms = [bath];
+      historyByRoom.clear();
+      loadActiveRoomFromRecord(bath);
+      syncRoomTypeUi();
+      renderRoomTabs();
+      renderCategoryTabs();
+      renderCatalog();
+      buildPresetsUi();
+      pushHistory();
+      zoomFit();
+      renderAll();
+    }
+  });
   if (inputWelcomeName) {
     inputWelcomeName.addEventListener('input', () => {
-      state.projectName = inputWelcomeName.value.trim() || 'Kitchen Studio';
+      state.projectName = inputWelcomeName.value.trim() || 'Home Studio';
       syncProjectTitle();
       persist();
     });
@@ -3475,12 +4098,21 @@
 
   document.getElementById('btn-welcome-empty').addEventListener('click', () => {
     applyWelcomeProjectName();
-    const empty = makePresetLayout('empty');
-    state.room = empty.room;
-    state.openings = [];
-    state.items = [];
-    state.selectedId = null;
-    state.selectedKind = null;
+    const isBath = welcomeRoomType === 'bathroom';
+    const empty = createRoomRecord({
+      name: isBath ? 'Primary Bath' : 'Main Kitchen',
+      roomType: welcomeRoomType,
+      presetId: isBath ? 'empty-bath' : 'empty',
+    });
+    state.rooms = [empty];
+    historyByRoom.clear();
+    loadActiveRoomFromRecord(empty);
+    clearSelection();
+    syncRoomTypeUi();
+    renderRoomTabs();
+    renderCategoryTabs();
+    renderCatalog();
+    buildPresetsUi();
     pushHistory();
     zoomFit();
     renderAll();
@@ -3503,8 +4135,11 @@
   const hadSavedBeforeBoot = hasSavedLayout();
   loadInitialState();
   syncProjectTitle();
+  syncRoomTypeUi();
+  renderRoomTabs();
   renderCategoryTabs();
   renderCatalog();
+  buildPresetsUi();
   pushHistory();
   renderAll();
   requestAnimationFrame(() => {

@@ -1682,6 +1682,21 @@ dialog.modal .modal-body {
   margin-top: 2px;
 }
 
+.export-scope-note {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.export-scope-note strong {
+  color: #fbbf24;
+}
+
 .export-more {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1855,4 +1870,235 @@ dialog.modal .modal-body {
   background: var(--bg-panel-alt);
   border: 1px solid var(--border);
   color: var(--ink-muted);
+}
+
+/* Multi-Room Tabs Bar & Room Type Pickers */
+.room-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.room-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.room-tabs-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.room-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.room-tab-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.room-tab-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-subtle);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.room-tab-del:hover {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.room-tab.is-active .room-tab-del {
+  border-left-color: var(--border);
+}
+
+.room-tab:hover {
+  background: var(--bg-panel-alt);
+  color: var(--ink);
+}
+
+.room-tab.is-active {
+  background: var(--bg-panel);
+  border-color: var(--border-strong);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.room-tab-kind {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-panel-alt);
+  color: var(--ink-subtle);
+}
+
+.room-tab.is-active .room-tab-kind {
+  background: var(--accent-soft);
+  color: #fbbf24;
+}
+
+.room-tab.is-bath.is-active .room-tab-kind {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+.room-tab-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.room-tab-add:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--bg-panel-alt);
+}
+
+.room-type-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.room-type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.room-type-card strong {
+  font-size: 13px;
+}
+
+.room-type-card span {
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.room-type-card:hover {
+  border-color: var(--border-strong);
+}
+
+.room-type-card.is-active {
+  border-color: var(--accent);
+  background: var(--bg-accent-tint);
+}
+
+.room-type-cards-compact .room-type-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 39px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+}
+
+.room-modal-foot {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.room-modal-left {
+  display: flex;
+  gap: 6px;
+}
+
+.app-shell[data-room-type="bathroom"] .kitchen-only-ui {
+  display: none !important;
+}
+
+#input-room-name,
+#input-add-room-name {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 8px 11px;
+}
+
+.modal-compact .modal-card {
+  width: min(420px, calc(100vw - 24px));
+}
+
+.confirm-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.btn-danger-solid {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #fff;
+}
+
+.btn-danger-solid:hover {
+  background: #b91c1c;
+  border-color: #f87171;
 }

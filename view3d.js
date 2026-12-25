@@ -75,6 +75,82 @@
     tallHeight: 90,
   };
 
+  const BATHROOM_THEME_PRESETS = [
+    {
+      id: 'spa-marble',
+      name: 'Spa Marble & Oak',
+      baseColor: '#d0b38f',
+      upperColor: '#f3f1ec',
+      islandColor: '#c3a47f',
+      counterColor: '#f6f5f2',
+      backsplashColor: '#eceae4',
+      floorColor: '#dcd8cf',
+      wallColor: '#f6f4ef',
+      hardware: '#b89445',
+    },
+    {
+      id: 'terrazzo-brass',
+      name: 'Modern Greige & Brass',
+      baseColor: '#a69d92',
+      upperColor: '#f2efe9',
+      islandColor: '#8d8378',
+      counterColor: '#f5f3ee',
+      backsplashColor: '#e6e1d7',
+      floorColor: '#cfc7bc',
+      wallColor: '#f5f2ec',
+      hardware: '#b89445',
+    },
+    {
+      id: 'moody-green-bath',
+      name: 'Moody Green Tile',
+      baseColor: '#7b8c78',
+      upperColor: '#eef0eb',
+      islandColor: '#677764',
+      counterColor: '#f2f1ec',
+      backsplashColor: '#8fa08b',
+      floorColor: '#d5d0c7',
+      wallColor: '#f3f2ed',
+      hardware: '#b5bbc2',
+    },
+    {
+      id: 'matte-black-bath',
+      name: 'Matte Black Minimal',
+      baseColor: '#3a3f46',
+      upperColor: '#e5e7eb',
+      islandColor: '#2d3136',
+      counterColor: '#f4f4f2',
+      backsplashColor: '#eef0f2',
+      floorColor: '#c7ccd1',
+      wallColor: '#f4f5f6',
+      hardware: '#1d1f23',
+    },
+    {
+      id: 'warm-travertine',
+      name: 'Warm Travertine',
+      baseColor: '#8c6d52',
+      upperColor: '#f1ebe2',
+      islandColor: '#785c44',
+      counterColor: '#efe7db',
+      backsplashColor: '#e4d8c8',
+      floorColor: '#d8c9b4',
+      wallColor: '#f3ede4',
+      hardware: '#8c6a3b',
+    },
+  ];
+
+  const DEFAULT_BATH_HEIGHTS = {
+    ceiling: 96,
+    baseCab: 33,
+    counterThick: 1.5,
+    upperBottom: 42,
+    upperHeight: 34,
+    tallHeight: 84,
+  };
+
+  function getThemePresetsForType(roomType) {
+    return roomType === 'bathroom' ? BATHROOM_THEME_PRESETS : THEME_PRESETS;
+  }
+
   // ---- Color & Matrix Helpers ----
   function hexToRgb(hex) {
     const h = String(hex || '#cccccc').replace('#', '');
@@ -848,6 +924,111 @@
         }
         if (endCount >= 1) drawChair3D(-hw - 9 + tuck, 0, 90);
         if (endCount >= 2) drawChair3D(hw + 9 - tuck, 0, 270);
+      } else if (type === 'vanity-single' || type === 'vanity-double') {
+        const vanTop = baseH + ctrT;
+        mb.pushBox(cx, cy, rot, -hw, 0, -hd, hw, 4, hd - 2.2, toeCol);
+        mb.pushBox(cx, cy, rot, -hw, 4, -hd, hw, baseH, hd, baseCol);
+        drawCabinetFront(item, -hw, hw, 4, baseH, hd, baseCol);
+        // Stone countertop
+        mb.pushBox(cx, cy, rot, -hw - 0.3, baseH, -hd, hw + 0.3, vanTop, hd + 1, ctrCol, { tex: 3, uvDiv: 40, shine: 0.3 });
+        // 1 or 2 recessed porcelain basins + faucets
+        const basinXs = type === 'vanity-double' ? [-hw * 0.48, hw * 0.48] : [0];
+        const bW = type === 'vanity-double' ? Math.min(19, w * 0.34) : Math.min(20, w * 0.56);
+        for (const bx of basinXs) {
+          mb.pushBox(cx, cy, rot, bx - bW / 2, vanTop + 0.05, -hd + 4, bx + bW / 2, vanTop + 0.45, hd - 3.5, [0.95, 0.96, 0.97], { shine: 0.55 });
+          mb.pushBox(cx, cy, rot, bx - bW / 2 + 1.4, vanTop + 0.12, -hd + 5.2, bx + bW / 2 - 1.4, vanTop + 0.5, hd - 4.8, [0.82, 0.85, 0.88], { shine: 0.4 });
+          mb.pushCylinder(cx, cy, rot, bx, vanTop, -hd + 2.2, 0.65, 7.5, hwCol, 10, 0.68);
+          mb.pushBox(cx, cy, rot, bx - 0.45, vanTop + 6.8, -hd + 2.2, bx + 0.45, vanTop + 7.8, -hd + 7.2, hwCol, { shine: 0.68 });
+        }
+      } else if (type === 'basin-dropin') {
+        const vanTop = baseH + ctrT;
+        mb.pushBox(cx, cy, rot, -hw, vanTop + 0.1, -hd, hw, vanTop + 0.6, hd, [0.96, 0.97, 0.98], { shine: 0.55 });
+        mb.pushCylinder(cx, cy, rot, 0, vanTop, -hd + 1.4, 0.6, 7.2, hwCol, 10, 0.68);
+      } else if (type === 'toilet' || type === 'toilet-wall') {
+        const porc = [0.96, 0.96, 0.95];
+        const bowlZ = type === 'toilet-wall' ? 2 : 5;
+        if (type === 'toilet') {
+          // Pedestal base
+          mb.pushBox(cx, cy, rot, -5.2, 0, -hd + 4, 5.2, 14.5, bowlZ + 4, shadeRgb(porc, 0.94), { shine: 0.4 });
+          // Rear cistern tank
+          mb.pushBox(cx, cy, rot, -7.8, 14.5, -hd + 0.5, 7.8, 30, -hd + 8.8, porc, { shine: 0.55 });
+          mb.pushBox(cx, cy, rot, -8.1, 30, -hd + 0.3, 8.1, 31.4, -hd + 9.1, shadeRgb(porc, 1.02), { shine: 0.6 });
+          // Flush handle
+          mb.pushBox(cx, cy, rot, -8.4, 27.5, -hd + 7.2, -7.7, 28.5, -hd + 8.4, hwCol, { shine: 0.7 });
+        } else {
+          // In-wall flush plate
+          mb.pushBox(cx, cy, rot, -4.5, 34, -hd, 4.5, 40, -hd + 0.6, hwCol, { shine: 0.55 });
+        }
+        // Elongated bowl + seat lid
+        const seatY = type === 'toilet-wall' ? 15.5 : 15;
+        mb.pushCylinder(cx, cy, rot, 0, seatY - 7, bowlZ, 7.2, 7.5, porc, 14, 0.55);
+        mb.pushBox(cx, cy, rot, -7.2, seatY - 6, -hd + (type === 'toilet-wall' ? 0.4 : 8.5), 7.2, seatY + 0.8, bowlZ + 0.5, porc, { shine: 0.5 });
+        mb.pushCylinder(cx, cy, rot, 0, seatY + 0.6, bowlZ, 7.4, 1.2, shadeRgb(porc, 0.98), 14, 0.62);
+      } else if (type === 'bidet') {
+        const porc = [0.96, 0.96, 0.95];
+        mb.pushBox(cx, cy, rot, -4.8, 0, -hd + 3.5, 4.8, 13.5, 7, shadeRgb(porc, 0.94), { shine: 0.4 });
+        mb.pushCylinder(cx, cy, rot, 0, 7, 4, 6.8, 8, porc, 14, 0.55);
+        mb.pushCylinder(cx, cy, rot, 0, 14.5, -hd + 4.5, 0.6, 5.2, hwCol, 10, 0.68);
+      } else if (type === 'shower-walkin') {
+        // Low-curb tiled pan + interior tile accent walls behind it
+        const panCol = shadeRgb(ctrCol, 0.93);
+        mb.pushBox(cx, cy, rot, -hw, 0, -hd, hw, 2.2, hd, panCol, { tex: 2, uvDiv: 24, shine: 0.16 });
+        mb.pushCylinder(cx, cy, rot, 0, 2.2, 0, 1.8, 0.2, darkCol, 12, 0.4);
+        // Back & side wet tile accent panels
+        const shH = Math.min(H - 6, 84);
+        mb.pushBox(cx, cy, rot, -hw, 2.2, -hd, hw, shH, -hd + 0.6, bsCol, { tex: 2, uvDiv: 28, shine: 0.18 });
+        // Rainfall showerhead column on back wall
+        mb.pushCylinder(cx, cy, rot, 0, 26, -hd + 1.4, 0.55, 50, hwCol, 10, 0.68);
+        mb.pushBox(cx, cy, rot, -0.5, 75, -hd + 1.2, 0.5, 76, -hd + 11, hwCol, { shine: 0.68 });
+        mb.pushCylinder(cx, cy, rot, 0, 74, -hd + 11, 4.2, 0.7, hwCol, 14, 0.7);
+        // Curb + frameless glass enclosure panel on front (+Z) and left/right edge
+        mb.pushBox(cx, cy, rot, -hw, 2.2, hd - 1.2, hw, 4.0, hd, ctrCol, { tex: 3, uvDiv: 30, shine: 0.26 });
+        mb.pushBox(cx, cy, rot, -hw + 0.4, 4, hd - 0.8, hw * 0.55, 78, hd - 0.2, glassCol, { alpha: 0.28, shine: 0.75 });
+        mb.pushBox(cx, cy, rot, hw * 0.55 - 0.5, 36, hd - 1.4, hw * 0.55 + 0.2, 48, hd + 0.5, hwCol, { shine: 0.7 });
+      } else if (type === 'tub-alcove') {
+        const porc = [0.96, 0.97, 0.98];
+        // Skirted outer shell
+        mb.pushBox(cx, cy, rot, -hw, 0, -hd, hw, 18.5, hd, porc, { shine: 0.42 });
+        // Inner water basin visual recess
+        mb.pushBox(cx, cy, rot, -hw + 3.5, 18.2, -hd + 3.5, hw - 3.5, 18.8, hd - 3.5, [0.80, 0.88, 0.92], { shine: 0.6 });
+        // Wall filler spout on side
+        mb.pushBox(cx, cy, rot, -hw, 20, -1, -hw + 6, 21.2, 1, hwCol, { shine: 0.68 });
+        mb.pushCylinder(cx, cy, rot, -hw + 0.5, 22, 0, 0.6, 52, hwCol, 10, 0.68);
+        mb.pushBox(cx, cy, rot, -hw + 0.5, 73, -0.5, -hw + 10, 74, 0.5, hwCol, { shine: 0.68 });
+        mb.pushCylinder(cx, cy, rot, -hw + 10, 72, 0, 3.2, 0.8, hwCol, 12, 0.7);
+      } else if (type === 'tub-freestanding') {
+        const porc = [0.97, 0.97, 0.96];
+        mb.pushBox(cx, cy, rot, -hw + 2, 0, -hd + 2, hw - 2, 19.5, hd - 2, porc, { shine: 0.52 });
+        mb.pushCylinder(cx, cy, rot, -hw + 10, 0, 0, hd - 2, 19.5, porc, 16, 0.52);
+        mb.pushCylinder(cx, cy, rot, hw - 10, 0, 0, hd - 2, 19.5, porc, 16, 0.52);
+        mb.pushBox(cx, cy, rot, -hw + 6, 19.2, -hd + 5.5, hw - 6, 19.8, hd - 5.5, [0.82, 0.89, 0.93], { shine: 0.65 });
+        // Floor-mounted tub filler
+        mb.pushCylinder(cx, cy, rot, 0, 0, -hd - 2, 0.8, 34, hwCol, 10, 0.7);
+        mb.pushBox(cx, cy, rot, -0.5, 32.5, -hd - 2, 0.5, 33.8, -hd + 6, hwCol, { shine: 0.7 });
+      } else if (type === 'shower-bench') {
+        mb.pushBox(cx, cy, rot, -hw, 0, -hd, hw, 18, hd, shadeRgb(baseCol, 0.9), { tex: 1, uvDiv: 24, shine: 0.14 });
+      } else if (type === 'glass-partition') {
+        mb.pushBox(cx, cy, rot, -hw, 2, -0.4, hw, 78, 0.4, glassCol, { alpha: 0.28, shine: 0.75 });
+      } else if (type === 'linen-tower') {
+        mb.pushBox(cx, cy, rot, -hw, 0, -hd, hw, 4, hd - 2.2, toeCol);
+        mb.pushBox(cx, cy, rot, -hw, 4, -hd, hw, tallH, hd, baseCol);
+        drawCabinetFront(item, -hw, hw, 4, tallH * 0.45, hd, baseCol);
+        drawCabinetFront(item, -hw, hw, tallH * 0.45 + 0.5, tallH, hd, baseCol);
+      } else if (type === 'mirror') {
+        const mBot = upBot;
+        const mTop = Math.min(H - 6, upBot + upH);
+        mb.pushBox(cx, cy, rot, -hw, mBot, -hd, hw, mTop, -hd + 1.2, hwCol, { shine: 0.55 });
+        mb.pushBox(cx, cy, rot, -hw + 1.2, mBot + 1.2, -hd + 1.1, hw - 1.2, mTop - 1.2, -hd + 1.6, [0.76, 0.85, 0.92], { shine: 0.9 });
+      } else if (type === 'medicine-cab') {
+        const mBot = upBot;
+        const mTop = Math.min(H - 6, upBot + upH);
+        mb.pushBox(cx, cy, rot, -hw, mBot, -hd, hw, mTop, hd, upperCol);
+        mb.pushBox(cx, cy, rot, -hw + 0.6, mBot + 0.6, hd, hw - 0.6, mTop - 0.6, hd + 0.6, [0.76, 0.85, 0.92], { shine: 0.9 });
+      } else if (type === 'towel-bar') {
+        mb.pushCylinder(cx, cy, rot, -hw + 1.5, 42, -hd + 1, 0.6, 1.2, hwCol, 8, 0.65);
+        mb.pushCylinder(cx, cy, rot, hw - 1.5, 42, -hd + 1, 0.6, 1.2, hwCol, 8, 0.65);
+        mb.pushBox(cx, cy, rot, -hw + 1.5, 42, -hd + 2.5, hw - 1.5, 43, -hd + 3.5, hwCol, { shine: 0.68 });
+        mb.pushBox(cx, cy, rot, -hw + 1.5, 36, -hd + 2.5, hw - 1.5, 37, -hd + 3.5, hwCol, { shine: 0.68 });
       }
     }
 
@@ -974,6 +1155,8 @@
         'base-cabinet', 'drawer-base', 'sink-base', 'corner-base', 'trash-pullout',
         'tall-pantry', 'fridge', 'fridge-counter', 'range', 'dishwasher',
         'wall-oven', 'oven-mw-stack', 'microwave', 'wine-fridge',
+        'vanity-single', 'vanity-double', 'shower-walkin', 'tub-alcove', 'tub-freestanding',
+        'toilet', 'toilet-wall', 'bidet', 'linen-tower',
       ]);
       for (const it of data.items) {
         if (!wallTypes.has(it.type)) continue;
@@ -1010,7 +1193,7 @@
           target: [w * 0.5 - open.x * w * 0.1, 38, d * 0.5 - open.z * d * 0.1],
         };
       } else if (preset === 'sink') {
-        const sink = this.data.items.find((i) => i.role === 'sink');
+        const sink = this.data.items.find((i) => i.role === 'sink' || i.role === 'vanity');
         if (sink) {
           const rad = ((sink.rot || 0) * Math.PI) / 180;
           const fx = -Math.sin(rad);
@@ -1018,24 +1201,23 @@
           this.cam = {
             yaw: Math.atan2(fx, fz),
             pitch: 0.22,
-            dist: span * 0.86,
+            dist: span * 0.92,
             target: [sink.cx, 40, sink.cy],
           };
         } else {
           this.cam = { yaw: openYaw, pitch: 0.24, dist: span * 1.05, target: [w * 0.5, 38, d * 0.5] };
         }
       } else if (preset === 'island') {
-        const isl = this.data.items.find((i) => i.type === 'island');
+        const isl = this.data.items.find((i) => i.type === 'island' || i.role === 'wet');
         if (isl) {
           const rad = ((isl.rot || 0) * Math.PI) / 180;
           const fx = -Math.sin(rad);
           const fz = Math.cos(rad);
-          // Stand on the island's seating side, slightly angled along the open direction
           const iyaw = Math.atan2(fx + open.x * 0.45, fz + open.z * 0.45);
           this.cam = {
             yaw: iyaw,
             pitch: 0.28,
-            dist: span * 0.92,
+            dist: span * 0.96,
             target: [isl.cx, 36, isl.cy],
           };
         } else {
@@ -1255,7 +1437,10 @@
 
   window.Kitchen3D = {
     THEME_PRESETS,
+    BATHROOM_THEME_PRESETS,
     DEFAULT_HEIGHTS,
+    DEFAULT_BATH_HEIGHTS,
+    getThemePresetsForType,
     create(canvas, errorEl) {
       return new Kitchen3DController(canvas, errorEl);
     },

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Kitchen Studio — Layout Planner</title>
+  <title>Home Studio — Layout Planner</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 
@@ -21,7 +21,7 @@
             <rect x="12.5" y="13" width="5.5" height="4" rx="0.8" />
           </svg>
           <div class="brand-text">
-            <h1 id="project-title">Kitchen Studio</h1>
+            <h1 id="project-title">Home Studio</h1>
             <span class="brand-sub" id="room-summary-pill">14' 0" × 12' 0"</span>
           </div>
         </div>
@@ -74,7 +74,7 @@
             title="Toggle dimensions">Dims</button>
           <button class="btn btn-toggle is-active" id="btn-toggle-clearance" type="button" aria-pressed="true"
             title="Toggle appliance &amp; walkway clearances">Clearance</button>
-          <button class="btn btn-toggle is-active" id="btn-toggle-triangle" type="button" aria-pressed="true"
+          <button class="btn btn-toggle is-active kitchen-only-ui" id="btn-toggle-triangle" type="button" aria-pressed="true"
             title="Toggle work triangle">Triangle</button>
           <button class="btn btn-toggle is-active" id="btn-toggle-wall-cabs" type="button" aria-pressed="true"
             title="Show or hide upper/wall cabinets">Uppers</button>
@@ -127,6 +127,15 @@
           title="Getting started &amp; upload layout" aria-label="Getting started">?</button>
       </div>
     </header>
+
+    <!-- Multi-Room Switcher Strip -->
+    <nav class="room-tabs-bar" id="room-tabs-bar" aria-label="Project rooms">
+      <div class="room-tabs-list" id="room-tabs-list" role="tablist"></div>
+      <button class="room-tab-add" id="btn-add-room" type="button" title="Add another kitchen or bathroom to this project">
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        Add Room
+      </button>
+    </nav>
 
     <!-- Main 3-Column Studio -->
     <main class="workspace">
@@ -219,8 +228,8 @@
             <div class="cam-pills" role="group" aria-label="Camera angles">
               <button class="btn btn-subtle btn-xs" type="button" data-cam="corner-sw">Corner A</button>
               <button class="btn btn-subtle btn-xs" type="button" data-cam="corner-se">Corner B</button>
-              <button class="btn btn-subtle btn-xs" type="button" data-cam="sink">Sink View</button>
-              <button class="btn btn-subtle btn-xs" type="button" data-cam="island">Island View</button>
+              <button class="btn btn-subtle btn-xs" type="button" data-cam="sink" id="btn-cam-sink">Sink View</button>
+              <button class="btn btn-subtle btn-xs" type="button" data-cam="island" id="btn-cam-focal">Island View</button>
               <button class="btn btn-subtle btn-xs" type="button" data-cam="overview">Overview</button>
             </div>
             <div class="cam-actions">
@@ -283,11 +292,17 @@
         <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
       </div>
       <div class="modal-body">
-        <label class="field">
-          <span>Project Name</span>
-          <input type="text" id="input-project-name" placeholder="e.g. Main Kitchen Remodel">
-        </label>
-        <p class="field-help">Enter your kitchen's interior wall-to-wall dimensions in inches (or use decimals / feet'
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Project Name</span>
+            <input type="text" id="input-project-name" placeholder="e.g. Whole Home Remodel">
+          </label>
+          <label class="field">
+            <span>Room Name</span>
+            <input type="text" id="input-room-name" placeholder="e.g. Main Kitchen">
+          </label>
+        </div>
+        <p class="field-help">Enter this room's interior wall-to-wall dimensions in inches (or use decimals / feet'
           inches" notation like <code>14' 6"</code>).</p>
         <div class="form-grid-2">
           <label class="field">
@@ -346,9 +361,15 @@
           </div>
         </div>
       </div>
-      <div class="modal-foot">
-        <button class="btn btn-subtle" value="cancel" type="submit">Cancel</button>
-        <button class="btn btn-primary" id="btn-apply-room" value="apply" type="submit">Apply Room Size</button>
+      <div class="modal-foot room-modal-foot">
+        <div class="room-modal-left">
+          <button class="btn btn-subtle btn-xs" type="button" id="btn-duplicate-room">Duplicate Room</button>
+          <button class="btn btn-danger btn-xs" type="button" id="btn-delete-room">Delete Room</button>
+        </div>
+        <div class="welcome-foot-actions">
+          <button class="btn btn-subtle" value="cancel" type="submit">Cancel</button>
+          <button class="btn btn-primary" id="btn-apply-room" value="apply" type="submit">Apply Room Size</button>
+        </div>
       </div>
     </form>
   </dialog>
@@ -385,6 +406,7 @@
             <strong>Built-in AI renders are coming soon</strong>
           </div>
           <p class="field-help">Until then, generate realistic photos in your own AI tool (Gemini, ChatGPT, etc.):</p>
+          <div class="export-scope-note" id="export-scope-note" aria-live="polite"></div>
           <div class="export-hero-actions">
             <button class="btn btn-primary btn-step" type="button" id="btn-export-bundle">
               <span class="step-pill" aria-hidden="true">1</span>
@@ -395,8 +417,8 @@
               <span class="btn-step-label">Copy AI Prompt</span>
             </button>
           </div>
-          <p class="field-help export-step-note"><b>3.</b> Upload the 4 downloaded 3D PNGs + paste the prompt into your
-            AI tool.</p>
+          <p class="field-help export-step-note" id="export-step-note"><b>3.</b> Upload the 4 downloaded 3D PNGs + paste
+            the prompt into your AI tool.</p>
         </section>
 
         <details class="export-more">
@@ -442,7 +464,7 @@
             <path d="M3 9h18M9 9v12" />
             <rect x="12.5" y="13" width="5.5" height="4" rx="0.8" />
           </svg>
-          <h2 id="dialog-welcome-title">Welcome to Kitchen Studio</h2>
+          <h2 id="dialog-welcome-title">Welcome to Home Studio</h2>
         </div>
         <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
       </div>
@@ -484,10 +506,19 @@
 
         <div class="divider"></div>
 
-        <label class="field">
-          <span>Project Name</span>
-          <input type="text" id="input-welcome-project-name" placeholder="e.g. Main Kitchen Remodel">
-        </label>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>Project Name</span>
+            <input type="text" id="input-welcome-project-name" placeholder="e.g. Home Remodel">
+          </label>
+          <div class="field">
+            <span>First Room Type</span>
+            <div class="room-type-cards room-type-cards-compact" role="radiogroup" aria-label="First room type" id="welcome-room-type">
+              <button type="button" class="room-type-card is-active" data-room-type="kitchen" aria-pressed="true">Kitchen</button>
+              <button type="button" class="room-type-card" data-room-type="bathroom" aria-pressed="false">Bathroom</button>
+            </div>
+          </div>
+        </div>
 
         <div class="welcome-upload-row">
           <div class="welcome-upload-copy">
@@ -510,6 +541,60 @@
           <button class="btn btn-subtle" value="continue" type="submit" id="btn-welcome-continue">Use Default
             Layout</button>
         </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add Room Dialog -->
+  <dialog id="dialog-add-room" class="modal" aria-labelledby="dialog-add-room-title">
+    <form method="dialog" id="form-add-room" class="modal-card">
+      <div class="modal-head">
+        <h2 id="dialog-add-room-title">Add Room to Project</h2>
+        <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <span>Room Type</span>
+          <div class="room-type-cards" role="radiogroup" aria-label="Room type" id="add-room-type">
+            <button type="button" class="room-type-card is-active" data-room-type="kitchen" aria-pressed="true">
+              <strong>Kitchen</strong>
+              <span>Cabinets, appliances, island &amp; work triangle</span>
+            </button>
+            <button type="button" class="room-type-card" data-room-type="bathroom" aria-pressed="false">
+              <strong>Bathroom</strong>
+              <span>Vanities, shower/tub, toilet, mirrors &amp; code checks</span>
+            </button>
+          </div>
+        </div>
+        <label class="field">
+          <span>Room Name</span>
+          <input type="text" id="input-add-room-name" placeholder="e.g. Primary Bath" required>
+        </label>
+        <label class="field">
+          <span>Starter Layout</span>
+          <select id="input-add-room-preset"></select>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-subtle" value="cancel" type="submit">Cancel</button>
+        <button class="btn btn-primary" value="add" type="submit" id="btn-confirm-add-room">Add Room</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- In-App Confirmation / Notice Dialog -->
+  <dialog id="dialog-confirm" class="modal modal-compact" aria-labelledby="dialog-confirm-title">
+    <form method="dialog" class="modal-card">
+      <div class="modal-head">
+        <h2 id="dialog-confirm-title">Confirm Action</h2>
+        <button class="btn btn-icon modal-close" value="cancel" type="submit" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="dialog-confirm-message"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-subtle" value="cancel" type="submit" id="btn-confirm-cancel">Cancel</button>
+        <button class="btn btn-primary" value="ok" type="submit" id="btn-confirm-ok">Continue</button>
       </div>
     </form>
   </dialog>
